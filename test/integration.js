@@ -25,6 +25,10 @@ async function run(){
     result.panels=provider.panels.size;
     await waitFor(()=>[...provider.panels.values()].every(panels=>[...panels].every(p=>p.webview.html.includes('class="show-all"')&&p.webview.html.includes('class="visual"'))),15000);
     result.filterAndColors=true;
+    const workPanel=[...provider.panels.get(uri.toString())][0];
+    assert.ok(workPanel.webview.html.includes('class="eye-toggle"'));
+    assert.ok(workPanel.webview.html.includes("script-src"));
+    provider.setShowAll(workPanel,{type:"showAll",value:true});
     result.tabs=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(t=>({label:t.label,type:t.input?.constructor?.name,keys:Object.keys(t.input||{}),viewType:t.input?.viewType})));
     assert.ok(entries.every(d=>d.model?.layers.length && !d.error));
     const work=entries.find(d=>d.uri.scheme==="file"), original=entries.find(d=>d.uri.scheme==="git");
@@ -33,6 +37,8 @@ async function run(){
     await fs.writeFile(uri.fsPath,data);
     await waitFor(()=>work.model?.fileHash!==hash0 && work.model?.layers.length===3,20000);
     assert.equal(original.model.fileHash,oldHash);
+    await waitFor(()=>workPanel.webview.html.includes('aria-label="显示全部图层" checked'));
+    result.eyeStateSurvivesRefresh=true;
     assert.ok([...provider.panels.get(work.uri.toString())].some(p=>p.webview.html.includes("3 个图层")));
     const hash1=work.model.fileHash;
     const bytes=await fs.readFile(path.join(root,"refresh-back.bin"));
