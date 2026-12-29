@@ -15,6 +15,7 @@ function contentPage(body) {
   '.preview img{max-width:100%;max-height:480px;height:auto;object-fit:contain}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair h3{margin:0 0 8px}.details{color:var(--vscode-descriptionForeground);font-size:12px;margin:8px 0}.warn{color:var(--vscode-editorWarning-foreground)}' +
   'h2,h3{font-weight:500}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere}' +
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
+  '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
   '</style></head><body>'+body+'</body></html>';
 }
 function preview(doc) {
@@ -31,14 +32,25 @@ function summary(result) {
 function diffRows(result) {
   return result.rows.length ? '<table><thead><tr><th>状态</th><th>图层</th><th>变化</th></tr></thead><tbody>'+result.rows.map(r=>'<tr class="'+r.status+'"><td>'+labelStatus[r.status]+'</td><td>'+esc(r.path)+'</td><td>'+esc(r.fields.join("、"))+'</td></tr>').join("")+'</tbody></table>' : '<p class="muted">没有已检测到的图层差异。</p>';
 }
-function layerTable(doc) {
-  return '<table><thead><tr><th>图层</th><th>类型</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+doc.layers.map(l=>{
-    const b=l.bounds;
-    return '<tr><td style="padding-left:'+(8+Math.min(20,l.depth||0)*14)+'px">'+esc(l.name||l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+'</td><td>'+esc(l.kind)+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
-  }).join("")+'</tbody></table>';
+function layerIcon(kind){
+  if(kind==="pixel")return "";
+  const icons={group:"▰",artboard:"▣",type:"T",shape:"◇",smartobject:"◈",adjustment:"◐",fill:"◒"};
+  return '<span class="kind-icon" title="'+esc(kind)+'">'+esc(icons[kind]||"◈")+'</span>';
+}
+function layerTable(doc,result) {
+  const changes=new Map((result?.rows||[]).map(r=>[r.key,r]));
+  const summary=result?'<div class="layer-summary">'+result.rows.length+' 个图层有变化</div>':"";
+  const control=result?'<label><input class="show-all" type="checkbox">显示全部</label>':"";
+  const rows=doc.layers.map(l=>{
+    const b=l.bounds,change=changes.get(l.key);
+    const rowClass=change?(change.status==="modified"?(change.visual?"visual":"property"):change.status):(result?"unchanged":"");
+    const detail=change?'<small class="change-detail">'+esc(change.status==="modified"?change.fields.join("、"):labelStatus[change.status])+'</small>':"";
+    return '<tr class="'+rowClass+'"><td style="padding-left:'+(8+Math.min(20,l.depth||0)*14)+'px">'+layerIcon(l.kind)+esc(l.name||l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+detail+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
+  }).join("");
+  return '<section class="layer-filter"><div class="layer-header"><h3>图层</h3>'+control+'</div>'+summary+'<table><thead><tr><th>图层</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+rows+'</tbody></table>'+(result&&!doc.layers.some(l=>changes.has(l.key))?'<div class="empty-change">本侧没有变更图层。</div>':"")+'</section>';
 }
 function renderSingle(doc,result) {
-  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(doc.model)+warnings(doc.model)+(result?summary(result)+diffRows(result):"")+'<h3>图层</h3>'+layerTable(doc.model));
+  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(doc.model)+warnings(doc.model)+layerTable(doc.model,result));
 }
 function renderPair(before,after) {
   const result=compare(before,after);
@@ -112,7 +124,7 @@ class Provider {
         const model=await this.model(doc.uri,token,false);
         if(!valid())return;
         doc.model=model;doc.error=undefined;
-        for(const panel of this.panels.get(doc.uri.toString())||[])panel.webview.html=renderSingle(doc);
+        for(const panel of this.panels.get(doc.uri.toString())||[]){panel.psdSignature=undefined;panel.webview.html=renderSingle(doc);}
         this.updateVisibleDiff();
         this.log.appendLine(JSON.stringify({event:"refresh",file:path.basename(doc.uri.fsPath),layers:model.layers.length}));
         return;
@@ -139,13 +151,42 @@ class Provider {
     this.updateVisibleDiff();
   }
   updateVisibleDiff(){
+    const pair=(a,b)=>{
+      if(!a?.model||!b?.model||a.error||b.error)return;
+      const result=compare(a.model,b.model);
+      const signature=a.model.fileHash+":"+b.model.fileHash;
+      for(const d of [a,b]){
+        for(const panel of this.panels.get(d.uri.toString())||[]){
+          if(panel.psdSignature===signature)continue;
+          panel.psdSignature=signature;
+          panel.webview.html=renderSingle(d,result);
+        }
+      }
+    };
     for(const group of vscode.window.tabGroups.all){
       const input=group.activeTab?.input;
-      if(!input?.original||!input?.modified||!isPsd(input.original)||!isPsd(input.modified))continue;
-      const a=this.docs.get(input.original.toString()), b=this.docs.get(input.modified.toString());
-      if(!a?.model||!b?.model)continue;
-      const result=compare(a.model,b.model);
-      for(const d of [a,b])for(const panel of this.panels.get(d.uri.toString())||[])panel.webview.html=renderSingle(d,result);
+      if(input?.original&&input?.modified&&isPsd(input.original)&&isPsd(input.modified)){
+        pair(this.docs.get(input.original.toString()),this.docs.get(input.modified.toString()));
+      }
+    }
+    // Stable VS Code custom-editor diff tabs may have no exposed original/modified fields.
+    // Pair visible views only when there is exactly one old and one new URI for the same path.
+    const groups=new Map();
+    for(const d of this.docs.values()){
+      if(![...(this.panels.get(d.uri.toString())||[])].some(p=>p.visible))continue;
+      const key=d.uri.path.toLowerCase();
+      const values=groups.get(key)||[];
+      values.push(d);groups.set(key,values);
+    }
+    for(const values of groups.values()){
+      if(values.length!==2)continue;
+      const file=values.find(d=>d.uri.scheme==="file"),git=values.find(d=>d.uri.scheme==="git");
+      if(file&&git){pair(git,file);continue;}
+      if(values.every(d=>d.uri.scheme==="git")){
+        const ref=d=>{try{return JSON.parse(d.uri.query).ref;}catch{return undefined;}};
+        const head=values.find(d=>ref(d)==="HEAD"),index=values.find(d=>ref(d)==="");
+        if(head&&index)pair(head,index);
+      }
     }
   }
 }

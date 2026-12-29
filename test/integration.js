@@ -23,6 +23,8 @@ async function run(){
     const entries=[...provider.docs.values()];
     result.documents=entries.map(d=>({scheme:d.uri.scheme,error:d.error,layers:d.model?.layers.length}));
     result.panels=provider.panels.size;
+    await waitFor(()=>[...provider.panels.values()].every(panels=>[...panels].every(p=>p.webview.html.includes('class="show-all"')&&p.webview.html.includes('class="visual"'))),15000);
+    result.filterAndColors=true;
     result.tabs=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(t=>({label:t.label,type:t.input?.constructor?.name,keys:Object.keys(t.input||{}),viewType:t.input?.viewType})));
     assert.ok(entries.every(d=>d.model?.layers.length && !d.error));
     const work=entries.find(d=>d.uri.scheme==="file"), original=entries.find(d=>d.uri.scheme==="git");

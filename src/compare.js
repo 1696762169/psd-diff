@@ -17,13 +17,14 @@ function compare(before, after) {
   const rows = [];
   for (const layer of after.layers) {
     const old = oldMap.get(layer.key);
-    if (!old) rows.push({status:"added", path:layer.path, fields:[]});
+    if (!old) rows.push({status:"added", key:layer.key, path:layer.path, fields:[]});
     else {
-      const fields = Object.keys(FIELDS).filter(k => !checkField(old[k], layer[k])).map(k => FIELDS[k]);
-      if (fields.length) rows.push({status:"modified", path:layer.path, beforePath:old.path, fields});
+      const keys = Object.keys(FIELDS).filter(k => !checkField(old[k], layer[k]));
+      const fields=keys.map(k=>FIELDS[k]);
+      if (fields.length) rows.push({status:"modified", key:layer.key, visual:keys.includes("pixelHash")||keys.includes("maskHash"), path:layer.path, beforePath:old.path, fields});
     }
   }
-  for (const layer of before.layers) if (!newMap.has(layer.key)) rows.push({status:"removed", path:layer.path, fields:[]});
+  for (const layer of before.layers) if (!newMap.has(layer.key)) rows.push({status:"removed", key:layer.key, path:layer.path, fields:[]});
   const documentFields = ["width","height","depth","mode"].filter(k=>!checkField(before[k],after[k]));
   const compositeChanged = before.compositeHash && after.compositeHash ? before.compositeHash !== after.compositeHash : null;
   const exact = before.fileHash === after.fileHash;
