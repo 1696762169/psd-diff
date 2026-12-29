@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='psd-diff-integration-') as tmp:
  try:
   if not K.CreateProcessW(exe,c.create_unicode_buffer(subprocess.list2cmdline(args)),None,None,False,0x08000000,None,str(repo),c.byref(si),c.byref(pi)):raise c.WinError(c.get_last_error())
   try:
-   if K.WaitForSingleObject(pi.hProcess,85000)==258:K.TerminateProcess(pi.hProcess,1);K.WaitForSingleObject(pi.hProcess,5000)
+   if K.WaitForSingleObject(pi.hProcess,170000)==258:K.TerminateProcess(pi.hProcess,1);K.WaitForSingleObject(pi.hProcess,5000)
    code=w.DWORD();K.GetExitCodeProcess(pi.hProcess,c.byref(code));print('VS Code exit:',code.value)
   finally:K.CloseHandle(pi.hThread);K.CloseHandle(pi.hProcess)
  finally:U.CloseDesktop(desk)

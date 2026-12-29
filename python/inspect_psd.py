@@ -6,13 +6,15 @@ import copy
 import hashlib
 import io
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
 
 from psd_tools import PSDImage
 from psd_tools.constants import Tag, Resource
-from PIL import ImageCms
+from PIL import Image, ImageChops, ImageFilter, ImageCms
+import numpy as np
 from xml.etree import ElementTree as ET
 from psd_tools.psd.vector import Subpath
 
@@ -322,7 +324,7 @@ def inspect(path: Path, with_previews=True):
     }
 
 
-def inspect_artboard(path: Path, board_key: str):
+def inspect_artboard(path: Path, board_key: str, raw=False):
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ValueError("PSD too large")
     archive = PSDImage.open(path)
@@ -350,17 +352,17 @@ def inspect_artboard(path: Path, board_key: str):
     if board.visible:
         crop=crop_saved_artboard(archive,board,archive.topil())
         if crop is not None:
-            return {"key":board_key,"width":crop.width,"height":crop.height,"preview":preview_png(crop),"source":"saved-composite"}
+            return {"key":board_key,"width":crop.width,"height":crop.height,**({"image":crop} if raw else {"preview":preview_png(crop)}),"source":"saved-composite"}
     # In-memory only: display this board even if it was hidden, preserving child visibility.
     ancestor=board
     while ancestor is not None and ancestor is not archive:
         ancestor.visible=True
         ancestor=ancestor.parent
     image=board.composite(force=False,viewport=board.bbox)
-    return {"key":board_key,"width":x2-x1,"height":y2-y1,"preview":preview_png(image),"source":"rendered"}
+    return {"key":board_key,"width":x2-x1,"height":y2-y1,**({"image":image} if raw else {"preview":preview_png(image)}),"source":"rendered"}
 
 
-def inspect_layer_previews(path: Path, keys):
+def inspect_layer_previews(path: Path, keys, raw=False):
     if path.stat().st_size>MAX_SOURCE_BYTES:raise ValueError("PSD too large")
     archive=PSDImage.open(path)
     if archive.width*archive.height>MAX_PIXELS:raise ValueError("PSD canvas too large")
@@ -395,22 +397,125 @@ def inspect_layer_previews(path: Path, keys):
                 ancestor=ancestor.parent
             image=layer.composite(viewport=bounds,color=0,alpha=0,force=False)
             if image is None:
-                from PIL import Image
                 image=Image.new("RGBA",(w,h))
             alpha_bounds=image.convert("RGBA").getchannel("A").getbbox()
-            result[key]={"width":w,"height":h,"preview":preview_png(image),"name":layer.name,"alphaBounds":alpha_bounds}
+            result[key]={"width":w,"height":h,**({"image":image} if raw else {"preview":preview_png(image)}),"name":layer.name,"alphaBounds":alpha_bounds}
         except Exception as exc:
             result[key]={"width":w,"height":h,"error":f"无法渲染图层：{type(exc).__name__}"}
         finally:
             for ancestor,visible in reversed(previous):ancestor.visible=visible
     return result
 
+def highlight_image(path: Path, scope: str, key: str):
+    # 预览和高亮使用相同的源图、可见性和局部坐标。
+    if not path.stat().st_size:
+        return None
+    if path.stat().st_size > MAX_SOURCE_BYTES:
+        raise ValueError("PSD too large")
+    if scope == "layer":
+        layer = inspect_layer_previews(path, [key], raw=True).get(key)
+        if layer is None:
+            return None
+        if "error" in layer:
+            raise ValueError(layer["error"])
+        return layer["image"]
+    if scope == "artboard":
+        try:
+            return inspect_artboard(path, key, raw=True)["image"]
+        except ValueError as exc:
+            if str(exc) == "Artboard not found":
+                return None
+            raise
+    archive=PSDImage.open(path)
+    if archive.width * archive.height > MAX_PIXELS:
+        raise ValueError("PSD canvas too large")
+    image=archive.topil()
+    if image is None:
+        raise ValueError("PSD has no saved composite")
+    return image
+
+
+def difference_masks(before, after):
+    # 比较原始像素及透明度；完全透明像素的隐藏色值不构成可见差异。
+    a=before.convert("RGBA") if before is not None else None
+    b=after.convert("RGBA") if after is not None else None
+    def occupied(im):
+        return im.getchannel("A").point([0]+[255]*255) if im is not None else None
+    ma,mb=occupied(a),occupied(b)
+    if a is None or b is None:
+        return ma,mb
+    w,h=min(a.width,b.width),min(a.height,b.height)
+    if not w or not h:
+        return ma,mb
+    # 分带比较，限制临时数组占用，避免大图或极宽图片消耗过多内存。
+    rows=max(1,min(256,1_000_000//w))
+    for y in range(0,h,rows):
+        end=min(h,y+rows)
+        box=(0,y,w,end)
+        x=np.asarray(a.crop(box),dtype=np.uint8)
+        z=np.asarray(b.crop(box),dtype=np.uint8)
+        aa,ba=x[:,:,3],z[:,:,3]
+        diff=(aa!=ba)
+        # 在预乘透明度的整数空间精确比较，过滤透明色噪音。
+        for c in range(3):
+            diff |= x[:,:,c].astype(np.uint16)*aa != z[:,:,c].astype(np.uint16)*ba
+        ma.paste(Image.fromarray(((aa!=0)&diff).astype(np.uint8)*255),(0,y))
+        mb.paste(Image.fromarray(((ba!=0)&diff).astype(np.uint8)*255),(0,y))
+    return ma,mb
+
+
+def preview_dimensions(size):
+    # 与 Pillow 缩略图的宽高比舍入规则保持一致。
+    w,h=size
+    if max(w,h)<=MAX_PREVIEW:
+        return size
+    ratio=w/h
+    def nearest(n,score):
+        return max(1,min(math.floor(n),math.ceil(n),key=score))
+    if ratio<=1:
+        return nearest(MAX_PREVIEW*ratio,lambda n:abs(ratio-n/MAX_PREVIEW)),MAX_PREVIEW
+    return MAX_PREVIEW,nearest(MAX_PREVIEW/ratio,lambda n:0 if n==0 else abs(ratio-MAX_PREVIEW/n))
+
+
+def highlight_overlay(mask, color):
+    if mask is None or mask.getbbox() is None:
+        return None
+    w,h=mask.size
+    tw,th=preview_dimensions(mask.size)
+    if (tw,th)!=(w,h):
+        # 缩小时取最大值，不取平均，保证单像素变化仍保留。
+        arr=np.asarray(mask)
+        if tw<w:
+            arr=np.maximum.reduceat(arr,np.arange(tw,dtype=np.int64)*w//tw,axis=1)
+        if th<h:
+            arr=np.maximum.reduceat(arr,np.arange(th,dtype=np.int64)*h//th,axis=0)
+        mask=Image.fromarray(arr)
+    # 半透明高亮与柔和外发光使细小差异更容易辨认。
+    core=mask.point(lambda v:round(v*0.70))
+    halo=mask.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3.5)).point(lambda v:round(v*0.85))
+    alpha=ImageChops.screen(core,halo)
+    overlay=Image.new("RGBA",mask.size,color)
+    overlay.putalpha(alpha)
+    return preview_png(overlay)
+
+
+def inspect_highlight(before: Path, after: Path, scope: str, key: str):
+    if scope not in ("document","artboard","layer"):
+        raise ValueError("Invalid highlight scope")
+    a=highlight_image(before,scope,key)
+    b=highlight_image(after,scope,key)
+    ma,mb=difference_masks(a,b)
+    return {"before":highlight_overlay(ma,(255,65,86,255)),
+            "after":highlight_overlay(mb,(39,242,118,255))}
+
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2,3,4):
+    if len(sys.argv) not in (2,3,4,6):
         sys.exit("Usage: inspect_psd.py <PSD/PSB> [--summary | --artboard <key> | --layers <json>]")
     sys.stdout.reconfigure(encoding="utf-8")
-    if len(sys.argv)==4 and sys.argv[2]=="--layers":
+    if len(sys.argv)==6 and sys.argv[2]=="--highlight":
+        result=inspect_highlight(Path(sys.argv[1]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
+    elif len(sys.argv)==4 and sys.argv[2]=="--layers":
         result=inspect_layer_previews(Path(sys.argv[1]),json.loads(sys.argv[3]))
     elif len(sys.argv)==4 and sys.argv[2]=="--artboard":
         result=inspect_artboard(Path(sys.argv[1]),sys.argv[3])

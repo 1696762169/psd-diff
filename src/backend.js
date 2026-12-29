@@ -14,16 +14,16 @@ function executable(extensionPath, setting) {
   throw new Error("请在 psdDiff.pythonPath 指定已安装 psd-tools 的 Python，或在扩展项目中运行 uv sync。");
 }
 function cancelError(){return Object.assign(new Error("已取消"),{code:"PSD_CANCELLED"});}
-async function parseBytes(bytes, extensionPath, pythonPath, token, artboard) {
+async function parseFiles(inputs, extensionPath, pythonPath, token, argumentsFor) {
   if(token?.isCancellationRequested)throw cancelError();
-  if (bytes.byteLength > MAX_INPUT) throw new Error("PSD 超过 256 MiB 的分析上限。");
+  if (inputs.some(bytes=>bytes.byteLength > MAX_INPUT)) throw new Error("PSD 超过 256 MiB 的分析上限。");
   const temp = await fsp.mkdtemp(path.join(os.tmpdir(), "vscode-psd-diff-"));
-  const input = path.join(temp, "input.psd");
+  const files=inputs.map((_,i)=>path.join(temp,i?"after.psd":"input.psd"));
   try {
-    await fsp.writeFile(input, bytes, {flag:"wx"});
+    await Promise.all(inputs.map((bytes,i)=>fsp.writeFile(files[i],bytes,{flag:"wx"})));
     if(token?.isCancellationRequested)throw cancelError();
     return await new Promise((resolve,reject)=>{
-      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),input,...(artboard?.summary?["--summary"]:Array.isArray(artboard)?["--layers",JSON.stringify(artboard)]:artboard?["--artboard",artboard]:[])], {
+      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),...argumentsFor(files)], {
         windowsHide:true, shell:false, stdio:["ignore","pipe","pipe"], env:{...process.env,PYTHONIOENCODING:"utf-8"}
       });
       let settled=false,total=0,stopReason,killDone=Promise.resolve(),timer,cancel; const chunks=[],errors=[];
@@ -57,4 +57,10 @@ async function parseBytes(bytes, extensionPath, pythonPath, token, artboard) {
     });
   } finally {await fsp.rm(temp,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 }
-module.exports={parseBytes};
+function parseBytes(bytes, extensionPath, pythonPath, token, artboard) {
+  return parseFiles([bytes],extensionPath,pythonPath,token,files=>[files[0],...(artboard?.summary?["--summary"]:Array.isArray(artboard)?["--layers",JSON.stringify(artboard)]:artboard?["--artboard",artboard]:[])]);
+}
+function parseHighlight(before,after,extensionPath,pythonPath,token,scope,key=""){
+  return parseFiles([before,after],extensionPath,pythonPath,token,files=>[files[0],"--highlight",files[1],scope,key]);
+}
+module.exports={parseBytes,parseHighlight};

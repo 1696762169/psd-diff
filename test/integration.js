@@ -36,11 +36,24 @@ async function run(){
     assert.equal(workPanel.psdShowAll,false);
     provider.setShowAll(workPanel,{type:"showAll",value:true});
     result.eyeSync=true;
+    assert.ok([workPanel,oldPanel].every(p=>p.webview.html.includes('class="show-diff"')&&!p.webview.html.includes('class="pixel-highlight"')));
+    provider.setHighlight(workPanel,true);
+    assert.equal(oldPanel.psdHighlight,true);
+    await waitFor(()=>[workPanel,oldPanel].every(p=>p.webview.html.includes('class="pixel-highlight"')),30000);
+    result.pixelHighlight={both:true,sync:true};
+    provider.setHighlight(oldPanel,false);
+    assert.ok([workPanel,oldPanel].every(p=>!p.psdHighlight&&!p.webview.html.includes('class="pixel-highlight"')));
+    provider.setHighlight(oldPanel,true);
+
     const changed=workPanel.psdResult.rows.find(r=>r.visual).key;
     const initialDocs=[...provider.docs.values()];
     await waitFor(()=>initialDocs.every(d=>d.layerCache.get(changed)?.preview),25000);
     provider.setLayer(workPanel,changed);assert.equal(oldPanel.psdLayer,changed);
     assert.ok([workPanel,oldPanel].every(p=>p.webview.html.includes('class="solo-header"')));
+    await waitFor(()=>workPanel.psdHighlightPair?.cache.has(provider.highlightScope(workPanel).cacheKey),30000);
+    assert.ok(!workPanel.psdHighlightPair.cache.get(provider.highlightScope(workPanel).cacheKey).error);
+    result.pixelHighlight.solo=true;
+
     provider.setLayer(oldPanel,changed);assert.equal(workPanel.psdLayer,"");
     result.solo={prefetch:true,sync:true};
     result.tabs=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(t=>({label:t.label,type:t.input?.constructor?.name,keys:Object.keys(t.input||{}),viewType:t.input?.viewType})));
@@ -53,6 +66,9 @@ async function run(){
     assert.equal(original.model.fileHash,oldHash);
     await waitFor(()=>workPanel.webview.html.includes('aria-label="显示全部图层" checked'));
     result.eyeStateSurvivesRefresh=true;
+    await waitFor(()=>[workPanel,oldPanel].every(p=>p.psdHighlight&&p.webview.html.includes('class="show-diff"')));
+    await waitFor(()=>workPanel.psdHighlightPair?.cache.has(provider.highlightScope(workPanel).cacheKey),30000);
+    result.pixelHighlight.refresh=true;
     assert.ok([...provider.panels.get(work.uri.toString())].some(p=>p.webview.html.includes("3 个图层")));
     const hash1=work.model.fileHash;
     const bytes=await fs.readFile(path.join(root,"refresh-back.bin"));
@@ -82,12 +98,15 @@ async function run(){
     await waitFor(()=>started===2);
     assert.equal(peak,1);
     assert.equal(cancelled,1);
+    const highlightPair=workPanel.psdHighlightPair;
     const tab=vscode.window.tabGroups.all.flatMap(g=>g.tabs).find(t=>t.label.includes("sample.psd"));
     assert.ok(tab);
     await vscode.window.tabGroups.close(tab);
     await waitFor(()=>work.disposed && running===0);
     assert.equal(cancelled,2);
     result.lifecycle={maxConcurrent:peak,cancelledOnNewSave:true,cancelledOnClose:true};
+    assert.ok(!highlightPair||highlightPair.disposed&&highlightPair.cache.size===0);
+    result.pixelHighlight.released=true;
     assert.equal(work.layerCache.size,0);assert.equal(work.layerQueue.size,0);assert.equal(work.model,undefined);
     provider.model=originalModel;
     const boardUri=vscode.Uri.file(path.join(root,"boards.psd"));
@@ -106,7 +125,13 @@ async function run(){
     assert.ok(boardPanels.every(p=>p.webview.html.includes('aria-pressed="true">Big')&&!p.webview.html.includes('>start_btn<')));
     provider.setArtboard(boardPanels[1],"");
     assert.ok(boardPanels.every(p=>p.psdBoard===""));
-    result.artboard={sync:true,preview:true,filter:true};
+    provider.setHighlight(boardPanels[0],true);
+    provider.setArtboard(boardPanels[0],big);
+    await waitFor(()=>boardPanels[0].psdHighlightPair?.cache.has(provider.highlightScope(boardPanels[0]).cacheKey),45000);
+    assert.ok(!boardPanels[0].psdHighlightPair.cache.get(provider.highlightScope(boardPanels[0]).cacheKey).error);
+    provider.setHighlight(boardPanels[1],false);
+    provider.setArtboard(boardPanels[0],"");
+    result.artboard={sync:true,preview:true,filter:true,highlight:true};
     assert.ok(boardPanels.every(p=>!p.webview.html.includes('class="metadata-bar"')));
     await fs.writeFile(boardUri.fsPath,await fs.readFile(path.join(root,"refresh-source.bin")));
     await waitFor(()=>boardPanels.every(p=>p.webview.html.includes('class="metadata-bar"')&&p.webview.html.includes("画布尺寸")),20000);
