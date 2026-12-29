@@ -36,6 +36,13 @@ async function run(){
     assert.equal(workPanel.psdShowAll,false);
     provider.setShowAll(workPanel,{type:"showAll",value:true});
     result.eyeSync=true;
+    const changed=workPanel.psdResult.rows.find(r=>r.visual).key;
+    const initialDocs=[...provider.docs.values()];
+    await waitFor(()=>initialDocs.every(d=>d.layerCache.get(changed)?.preview),25000);
+    provider.setLayer(workPanel,changed);assert.equal(oldPanel.psdLayer,changed);
+    assert.ok([workPanel,oldPanel].every(p=>p.webview.html.includes('class="solo-header"')));
+    provider.setLayer(oldPanel,changed);assert.equal(workPanel.psdLayer,"");
+    result.solo={prefetch:true,sync:true};
     result.tabs=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(t=>({label:t.label,type:t.input?.constructor?.name,keys:Object.keys(t.input||{}),viewType:t.input?.viewType})));
     assert.ok(entries.every(d=>d.model?.layers.length && !d.error));
     const work=entries.find(d=>d.uri.scheme==="file"), original=entries.find(d=>d.uri.scheme==="git");
@@ -81,6 +88,7 @@ async function run(){
     await waitFor(()=>work.disposed && running===0);
     assert.equal(cancelled,2);
     result.lifecycle={maxConcurrent:peak,cancelledOnNewSave:true,cancelledOnClose:true};
+    assert.equal(work.layerCache.size,0);assert.equal(work.layerQueue.size,0);assert.equal(work.model,undefined);
     provider.model=originalModel;
     const boardUri=vscode.Uri.file(path.join(root,"boards.psd"));
     await vscode.commands.executeCommand("git.openChange",boardUri);

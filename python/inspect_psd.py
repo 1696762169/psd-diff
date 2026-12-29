@@ -360,9 +360,59 @@ def inspect_artboard(path: Path, board_key: str):
     return {"key":board_key,"width":x2-x1,"height":y2-y1,"preview":preview_png(image),"source":"rendered"}
 
 
+def inspect_layer_previews(path: Path, keys):
+    if path.stat().st_size>MAX_SOURCE_BYTES:raise ValueError("PSD too large")
+    archive=PSDImage.open(path)
+    if archive.width*archive.height>MAX_PIXELS:raise ValueError("PSD canvas too large")
+    all_layers=list(archive.descendants())
+    if len(all_layers)>MAX_LAYERS:raise ValueError("Too many layers")
+    ids=Counter(l.layer_id for l in all_layers if l.layer_id>=0)
+    by_key={}
+    def walk(group,prefix="",board=None):
+        siblings=Counter()
+        for layer in group:
+            siblings[layer.name]+=1
+            label=f"{prefix}/{layer.name}" if prefix else layer.name
+            fallback=f"{label}#{siblings[layer.name]}"
+            key=f"id:{layer.layer_id}" if layer.layer_id>=0 and ids[layer.layer_id]==1 else f"path:{fallback}"
+            current=layer if layer.kind=="artboard" else board
+            by_key[key]=(layer,current)
+            if layer.is_group():walk(layer,fallback,current)
+    walk(archive)
+    result={}
+    for key in keys[:4]:
+        if key not in by_key:continue
+        layer,board=by_key[key]
+        bounds=board.bbox if board is not None else (0,0,archive.width,archive.height)
+        w,h=bounds[2]-bounds[0],bounds[3]-bounds[1]
+        previous=[]
+        try:
+            if w*h>MAX_PIXELS or w<=0 or h<=0:raise ValueError("Preview dimensions exceed the limit")
+            ancestor=layer
+            while ancestor is not archive and ancestor is not None:
+                previous.append((ancestor,ancestor.visible))
+                ancestor.visible=True
+                ancestor=ancestor.parent
+            image=layer.composite(viewport=bounds,color=0,alpha=0,force=False)
+            if image is None:
+                from PIL import Image
+                image=Image.new("RGBA",(w,h))
+            alpha_bounds=image.convert("RGBA").getchannel("A").getbbox()
+            result[key]={"width":w,"height":h,"preview":preview_png(image),"name":layer.name,"alphaBounds":alpha_bounds}
+        except Exception as exc:
+            result[key]={"width":w,"height":h,"error":f"无法渲染图层：{type(exc).__name__}"}
+        finally:
+            for ancestor,visible in reversed(previous):ancestor.visible=visible
+    return result
+
+
 if __name__ == "__main__":
     if len(sys.argv) not in (2,4):
-        sys.exit("Usage: inspect_psd.py <PSD/PSB> [--artboard <key>]")
+        sys.exit("Usage: inspect_psd.py <PSD/PSB> [--artboard <key> | --layers <json>]")
     sys.stdout.reconfigure(encoding="utf-8")
-    result=inspect_artboard(Path(sys.argv[1]),sys.argv[3]) if len(sys.argv)==4 and sys.argv[2]=="--artboard" else inspect(Path(sys.argv[1]))
+    if len(sys.argv)==4 and sys.argv[2]=="--layers":
+        result=inspect_layer_previews(Path(sys.argv[1]),json.loads(sys.argv[3]))
+    elif len(sys.argv)==4 and sys.argv[2]=="--artboard":
+        result=inspect_artboard(Path(sys.argv[1]),sys.argv[3])
+    else:result=inspect(Path(sys.argv[1]))
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

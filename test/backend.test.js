@@ -73,3 +73,14 @@ test("artboard previews render hidden boards on demand",async()=>{
   assert.ok(preview.preview.startsWith("data:image/png;base64,"));
   assert.ok(model.layers.some(l=>l.name==="standard"&&l.artboard===board.key));
 });
+
+test("isolated changed layers use full artboard frame",async()=>{
+ let bytes;try{bytes=await fs.readFile(fixture("ui_resources-after"));}catch(e){if(e.code==="ENOENT")return;throw e;}
+ const previews=await parseBytes(bytes,repo,undefined,undefined,["id:21","id:3"]);
+ assert.equal(previews["id:21"].width,1920);assert.equal(previews["id:21"].height,1080);
+ assert.deepEqual(previews["id:21"].alphaBounds,[1170,409,1537,1057],"selected pixels must remain in their real position on the whole board");
+ assert.ok(previews["id:21"].preview.startsWith("data:image/png;base64,"));
+ const png=Buffer.from(previews["id:21"].preview.split(",")[1],"base64");
+ assert.equal(png[25],6,"RGBA PNG ensures transparent surrounding area");
+ assert.ok(previews["id:3"].preview);
+});

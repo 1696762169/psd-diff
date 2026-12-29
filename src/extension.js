@@ -18,12 +18,12 @@ function contentPage(body,interactive=false) {
   'h2,h3{font-weight:500}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere}' +
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
   '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
-  '.metadata-bar{margin:10px 0 4px}.metadata-bar h3{margin:0 0 6px}.metadata-bar tr.modified{background:rgba(204,160,36,.23);color:var(--vscode-foreground)}.metadata-bar td{overflow-wrap:anywhere}.metadata-bar td:first-child{width:35%}.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:flex;flex-wrap:wrap;gap:6px}.artboard-buttons button{min-width:85px;width:max-content;white-space:nowrap;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
-  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); document.querySelectorAll("[data-board]").forEach(button=>button.addEventListener("click",()=>vscode.postMessage({type:"artboard",value:button.dataset.board}))); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
+  '.solo-header{display:flex;justify-content:space-between;align-items:center;margin:5px 0;color:var(--vscode-descriptionForeground)}.solo-header button{background:none;border:0;color:var(--vscode-foreground);cursor:pointer;font-size:18px}.layer-filter tr[data-layer]{cursor:pointer}.layer-filter tr[data-layer]:hover{outline:1px solid var(--vscode-focusBorder)}.layer-filter tr.selected-layer{outline:2px solid var(--vscode-focusBorder);outline-offset:-2px}.metadata-bar{margin:10px 0 4px}.metadata-bar h3{margin:0 0 6px}.metadata-bar tr.modified{background:rgba(204,160,36,.23);color:var(--vscode-foreground)}.metadata-bar td{overflow-wrap:anywhere}.metadata-bar td:first-child{width:35%}.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:flex;flex-wrap:wrap;gap:6px}.artboard-buttons button{min-width:85px;width:max-content;white-space:nowrap;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
+  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); document.querySelectorAll("[data-layer]").forEach(row=>{row.addEventListener("click",()=>vscode.postMessage({type:"layer",value:row.dataset.layer}));row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();row.click();}});});document.querySelector("[data-clear-layer]")?.addEventListener("click",()=>vscode.postMessage({type:"layer",value:""}));document.querySelectorAll("[data-board]").forEach(button=>button.addEventListener("click",()=>vscode.postMessage({type:"artboard",value:button.dataset.board}))); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
 }
 function preview(doc) {
   const img = doc.preview && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(doc.preview) ? '<img alt="PSD 合成图" src="'+doc.preview+'">' : '<span>'+esc(doc.previewStatus||"未保存合成预览")+'</span>';
-  return '<div class="preview">'+img+'</div><div class="details">'+esc(doc.width)+' × '+esc(doc.height)+' · '+esc(doc.depth)+' bit · '+esc(doc.mode)+' · '+doc.layers.length+' 个图层</div>';
+  return '<div class="preview"'+(doc.soloFrame&&!doc.preview&&doc.width>0&&doc.height>0?' style="aspect-ratio:'+doc.width+'/'+doc.height+';max-height:480px"':'')+'>'+img+'</div><div class="details">'+esc(doc.width)+' × '+esc(doc.height)+' · '+esc(doc.depth)+' bit · '+esc(doc.mode)+' · '+doc.layers.length+' 个图层</div>';
 }
 function warnings(doc) {return doc.warnings.map(w=>'<div class="warn">'+esc(w)+'</div>').join("");}
 function summary(result) {
@@ -40,7 +40,7 @@ function layerIcon(kind){
   const icons={group:"▰",artboard:"▣",type:"T",shape:"◇",smartobject:"◈",adjustment:"◐",fill:"◒"};
   return '<span class="kind-icon" title="'+esc(kind)+'">'+esc(icons[kind]||"◈")+'</span>';
 }
-function layerTable(doc,result,showAll=false) {
+function layerTable(doc,result,showAll=false,selectedLayer="") {
   const changes=new Map((result?.rows||[]).map(r=>[r.key,r]));
   const summary=result?'<div class="layer-summary">'+result.rows.length+' 个图层有变化</div>':"";
   const control=result?'<label class="eye-toggle" title="显示全部图层"><input class="show-all" type="checkbox" aria-label="显示全部图层"'+(showAll?" checked":"")+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/><path class="eye-slash" d="M4 4l16 16"/></svg></label>':"";
@@ -48,7 +48,7 @@ function layerTable(doc,result,showAll=false) {
     const b=l.bounds,change=changes.get(l.key);
     const rowClass=change?(change.status==="modified"?(change.visual?"visual":"property"):change.status):(result?"unchanged":"");
     const detail=change?'<small class="change-detail">'+esc(change.status==="modified"?change.fields.join("、"):labelStatus[change.status])+'</small>':"";
-    return '<tr class="'+rowClass+'"><td style="padding-left:'+(8+Math.min(20,l.depth||0)*14)+'px">'+layerIcon(l.kind)+esc(l.name||l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+detail+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
+    return '<tr class="'+rowClass+(l.key===selectedLayer?' selected-layer':'')+'"'+(change?' tabindex="0" data-layer="'+esc(l.key)+'"':'')+'><td style="padding-left:'+(8+Math.min(20,l.depth||0)*14)+'px">'+layerIcon(l.kind)+esc(l.name||l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+detail+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
   }).join("");
   return '<section class="layer-filter"><div class="layer-header"><h3>图层</h3>'+control+'</div>'+summary+'<table><thead><tr><th>图层</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+rows+'</tbody></table>'+(result&&!doc.layers.some(l=>changes.has(l.key))?'<div class="empty-change">本侧没有变更图层。</div>':"")+'</section>';
 }
@@ -64,7 +64,7 @@ function artboardButtons(boards,selected){
   if(!boards.length)return "";
   return '<section class="artboard-bar"><h3>画板</h3><div class="artboard-buttons">'+[ {key:"",name:"全部"},...boards].map(b=>'<button type="button" title="'+esc(b.name)+'" data-board="'+esc(b.key)+'" aria-pressed="'+String(b.key===selected)+'">'+esc(b.name)+'</button>').join("")+'</div></section>';
 }
-function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artboards||[],side="after") {
+function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artboards||[],side="after",selectedLayer="",soloInfo=null) {
   let model=doc.model, scoped=result;
   if(selected){
     const board=(model.artboards||[]).find(b=>b.key===selected);
@@ -74,7 +74,18 @@ function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artb
     model={...model,layers,width:b[2]-b[0],height:b[3]-b[1],preview:cached?.preview||null,previewStatus:!board?"此版本没有该画板":cached?.error||"正在渲染画板预览…"};
     if(result)scoped={...result,rows:result.rows.filter(r=>r.artboardBefore===selected||r.artboardAfter===selected)};
   }
-  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(model)+metadataTable(result,side)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll),true);
+  let solo="";
+  if(selectedLayer){
+    const layer=doc.model.layers.find(l=>l.key===selectedLayer);
+    const cached=doc.layerCache?.get(selectedLayer);
+    const board=layer&&(doc.model.artboards||[]).find(b=>b.key===layer.artboard);
+    const b=board?.bounds||[0,0,doc.model.width,doc.model.height];
+    const w=layer?(cached?.width||b[2]-b[0]):soloInfo?.width||model.width;
+    const h=layer?(cached?.height||b[3]-b[1]):soloInfo?.height||model.height;
+    model={...model,width:w,height:h,preview:cached?.preview||null,previewStatus:!layer?"此版本没有该图层":cached?.error||"正在渲染图层预览…",soloFrame:true};
+    solo='<div class="solo-header"><span>独显：'+esc(layer?.name||soloInfo?.name||"图层")+'</span><button type="button" data-clear-layer title="退出图层独显">×</button></div>';
+  }
+  return contentPage('<h2>'+esc(doc.title)+'</h2>'+solo+preview(model)+metadataTable(result,side)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll,selectedLayer),true);
 }
 function renderPair(before,after) {
   const result=compare(before,after);
@@ -99,11 +110,12 @@ class Provider {
     try {model=await this.model(uri,token,true);}
     catch(e){error=String(e.message||e);}
     const key=uri.toString();
-    const doc={uri,title,model,error,artboardCache:new Map(Object.entries(model?.artboardCrops||{})),dispose:()=>{
+    const doc={uri,title,model,error,artboardCache:new Map(Object.entries(model?.artboardCrops||{})),layerCache:new Map(),layerQueue:new Set(),layerPrepared:new Set(),dispose:()=>{
       doc.disposed=true;
       clearTimeout(doc.refreshTimer);
       doc.refreshSource?.cancel();
       doc.artboardSource?.cancel();
+      doc.layerSource?.cancel();doc.layerQueue.clear();doc.layerCache.clear();doc.layerPrepared.clear();doc.artboardCache.clear();doc.model=undefined;
       doc.watcher?.dispose();
       this.docs.delete(key);
       this.panels.delete(key);
@@ -126,7 +138,7 @@ class Provider {
     doc.refreshRevision=revision;
     clearTimeout(doc.refreshTimer);
     doc.refreshSource?.cancel();
-    doc.artboardSource?.cancel();
+    doc.artboardSource?.cancel();doc.layerSource?.cancel();doc.layerQueue.clear();doc.refreshing=true;
     doc.refreshTimer=setTimeout(()=>{
       // Serial queue: await cancellation and process cleanup before starting the replacement.
       const pending=doc.refreshTask||Promise.resolve();
@@ -136,6 +148,7 @@ class Provider {
         doc.refreshSource=source;
         return this.refresh(doc,revision,source.token).finally(()=>{
           if(doc.refreshSource===source)doc.refreshSource=undefined;
+          doc.refreshing=false;this.pumpLayers(doc);
           source.dispose();
         });
       }).catch(e=>this.log.appendLine(String(e.message||e)));
@@ -149,7 +162,7 @@ class Provider {
       try{
         const model=await this.model(doc.uri,token,false);
         if(!valid())return;
-        doc.model=model;doc.error=undefined;doc.artboardCache=new Map(Object.entries(model.artboardCrops||{}));
+        doc.model=model;doc.error=undefined;doc.artboardCache=new Map(Object.entries(model.artboardCrops||{}));doc.layerCache.clear();doc.layerPrepared.clear();doc.layerQueue.clear();
         for(const panel of this.panels.get(doc.uri.toString())||[]){panel.psdSignature=undefined;this.paint(doc,panel);}
         this.updateVisibleDiff();
         this.log.appendLine(JSON.stringify({event:"refresh",file:path.basename(doc.uri.fsPath),layers:model.layers.length}));
@@ -170,14 +183,15 @@ class Provider {
     const views=this.panels.get(key)||new Set();
     views.add(panel);this.panels.set(key,views);
     panel.webview.options={enableScripts:true,localResourceRoots:[]};
-    panel.psdShowAll=false;panel.psdBoard="";panel.psdDoc=doc;
+    panel.psdShowAll=false;panel.psdBoard="";panel.psdLayer="";panel.psdDoc=doc;
     panel.webview.onDidReceiveMessage(message=>{
       if(message?.type==="artboard")this.setArtboard(panel,message.value);
+      else if(message?.type==="layer")this.setLayer(panel,message.value);
       else this.setShowAll(panel,message);
     });
     this.paint(doc,panel);
     this.log.appendLine(JSON.stringify({event:"preview",scheme:doc.uri.scheme,file:path.posix.basename(doc.uri.path)}));
-    panel.onDidDispose(()=>{for(const peer of panel.psdPeers||[])if(peer!==panel)peer.psdPeers=undefined;panel.psdPeers=undefined;views.delete(panel);if(!views.size)this.panels.delete(key);});
+    panel.onDidDispose(()=>{for(const peer of panel.psdPeers||[])if(peer!==panel)peer.psdPeers=undefined;panel.psdPeers=undefined;panel.psdDoc=undefined;panel.psdResult=undefined;panel.psdBoardChoices=undefined;panel.psdSoloInfo=undefined;views.delete(panel);if(!views.size)this.panels.delete(key);});
     panel.onDidChangeViewState(()=>this.updateVisibleDiff());
     this.updateVisibleDiff();
   }
@@ -186,13 +200,14 @@ class Provider {
     if(doc.error){panel.webview.html=contentPage('<p class="error">'+esc(doc.error)+'</p>');return;}
     const boards=panel.psdBoardChoices||doc.model.artboards||[];
     if(panel.psdBoard&&!boards.some(b=>b.key===panel.psdBoard))panel.psdBoard="";
-    panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards,panel.psdSide);
-    if(panel.psdBoard)this.ensureArtboard(doc,panel.psdBoard);
+    panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards,panel.psdSide,panel.psdLayer,panel.psdSoloInfo);
+    if(panel.psdLayer)this.queueLayerPreviews(doc,[panel.psdLayer],true);
+    else if(panel.psdBoard)this.ensureArtboard(doc,panel.psdBoard);
   }
   setArtboard(panel,key){
     if(typeof key!=="string"||(key&&!(panel.psdBoardChoices||panel.psdDoc.model.artboards||[]).some(b=>b.key===key)))return;
     for(const peer of panel.psdPeers||[panel]){
-      peer.psdBoard=key;
+      peer.psdBoard=key;peer.psdLayer="";peer.psdSoloInfo=undefined;
       peer.psdBoardChangedAt=Date.now();
       if(peer.psdDoc.artboardPending!==key)peer.psdDoc.artboardSource?.cancel();
       this.paint(peer.psdDoc,peer);
@@ -221,6 +236,78 @@ class Provider {
       source.dispose();
     });
   }
+
+  setLayer(panel,key){
+    if(typeof key!=="string"||(key&&!panel.psdResult?.rows.some(r=>r.key===key)))return;
+    if(key===panel.psdLayer)key="";
+    const peers=panel.psdPeers||[panel];
+    let chosen;
+    if(key){
+      const source=peers.find(p=>p.psdDoc.model.layers.some(l=>l.key===key));
+      const layer=source?.psdDoc.model.layers.find(l=>l.key===key);
+      const board=source?.psdDoc.model.artboards?.find(b=>b.key===layer?.artboard);
+      const b=board?.bounds||[0,0,source?.psdDoc.model.width||0,source?.psdDoc.model.height||0];
+      chosen={name:layer?.name||"图层",board:board?.key||"",width:b[2]-b[0],height:b[3]-b[1]};
+    }
+    for(const peer of peers){
+      peer.psdLayer=key;peer.psdSoloInfo=chosen;
+      if(chosen?.board)peer.psdBoard=chosen.board;
+      this.paint(peer.psdDoc,peer);
+    }
+  }
+  queueLayerPreviews(doc,keys,priority=false){
+    if(doc.disposed||!doc.model)return;
+    const known=new Set(doc.model.layers.map(l=>l.key));
+    for(const key of keys){
+      if(!known.has(key)||doc.layerCache.has(key)||doc.layerBatch?.includes(key)||(!priority&&doc.layerPrepared.has(key)))continue;
+      if(priority){doc.layerQueue.delete(key);doc.layerQueue=new Set([key,...doc.layerQueue]);}
+      else doc.layerQueue.add(key);
+    }
+    this.pumpLayers(doc);
+  }
+  pumpLayers(doc){
+    if(doc.disposed||doc.refreshing||doc.layerSource||!doc.layerQueue.size)return;
+    const keys=[...doc.layerQueue].slice(0,2);
+    keys.forEach(k=>doc.layerQueue.delete(k));
+    doc.layerBatch=keys;
+    const source=new vscode.CancellationTokenSource(),model=doc.model;
+    doc.layerSource=source;
+    const pending=doc.refreshTask||Promise.resolve();
+    doc.refreshTask=pending.catch(()=>{}).then(async()=>{
+      if(doc.disposed||source.token.isCancellationRequested||doc.model!==model)return;
+      try{
+        const bytes=await vscode.workspace.fs.readFile(doc.uri);
+        const setting=vscode.workspace.getConfiguration("psdDiff",doc.uri).get("pythonPath");
+        const previews=await parseBytes(bytes,this.context.extensionPath,setting,source.token,keys);
+        if(!doc.disposed&&!source.token.isCancellationRequested&&doc.model===model){
+          for(const key of keys){
+            doc.layerPrepared.add(key);
+            const value=previews[key]||{error:"未能生成图层预览"};
+            // Bound in-memory cache by encoded size; retain the currently selected layer.
+            doc.layerCache.set(key,value);
+          }
+          const active=new Set([...(this.panels.get(doc.uri.toString())||[])].map(p=>p.psdLayer));
+          let size=[...doc.layerCache.values()].reduce((n,v)=>n+(v.preview?.length||0),0);
+          for(const [key,value] of doc.layerCache){
+            if(size<=24*1024*1024)break;
+            if(active.has(key))continue;
+            doc.layerCache.delete(key);size-=value.preview?.length||0;
+          }
+        }
+      }catch(e){
+        if(!doc.disposed&&!source.token.isCancellationRequested&&doc.model===model)for(const key of keys){doc.layerPrepared.add(key);doc.layerCache.set(key,{error:"无法渲染图层："+String(e.message||e)});}
+      }
+    }).finally(()=>{
+      if(doc.layerSource===source){
+        doc.layerSource=undefined;doc.layerBatch=undefined;
+        if(!doc.disposed&&!source.token.isCancellationRequested){
+          for(const p of this.panels.get(doc.uri.toString())||[])if(keys.includes(p.psdLayer))this.paint(doc,p);
+        }
+      }
+      source.dispose();
+      this.pumpLayers(doc);
+    });
+  }
   setShowAll(panel,message){
     if(message?.type!=="showAll"||typeof message.value!=="boolean")return;
     for(const peer of panel.psdPeers||[panel]){
@@ -247,6 +334,7 @@ class Provider {
           panel.psdSignature=signature;panel.psdResult=result;panel.psdBoardChoices=boards;panel.psdSide=d===a?"before":"after";
           this.paint(d,panel);
         }
+        this.queueLayerPreviews(d,result.rows.map(r=>r.key));
       }
     };
     for(const group of vscode.window.tabGroups.all){
