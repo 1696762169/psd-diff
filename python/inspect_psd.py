@@ -8,6 +8,7 @@ import io
 import json
 import math
 import sys
+import uuid
 from collections import Counter
 from pathlib import Path
 
@@ -324,12 +325,19 @@ def inspect(path: Path, with_previews=True):
     }
 
 
-def inspect_artboard(path: Path, board_key: str, raw=False):
+def open_warm_archive(path):
+    if isinstance(path, PSDImage):
+        return path
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ValueError("PSD too large")
     archive = PSDImage.open(path)
     if archive.width * archive.height > MAX_PIXELS:
         raise ValueError("PSD canvas too large")
+    return archive
+
+
+def inspect_artboard(path, board_key: str, raw=False, saved_composite=None):
+    archive = open_warm_archive(path)
     all_layers=list(archive.descendants())
     if len(all_layers)>MAX_LAYERS:raise ValueError("Too many layers")
     ids=Counter(l.layer_id for l in all_layers if l.layer_id>=0)
@@ -350,22 +358,26 @@ def inspect_artboard(path: Path, board_key: str, raw=False):
     x1,y1,x2,y2=board.bbox
     if (x2-x1)*(y2-y1)>MAX_PIXELS:raise ValueError("Artboard too large")
     if board.visible:
-        crop=crop_saved_artboard(archive,board,archive.topil())
+        crop=crop_saved_artboard(archive,board,saved_composite if saved_composite is not None else archive.topil())
         if crop is not None:
             return {"key":board_key,"width":crop.width,"height":crop.height,**({"image":crop} if raw else {"preview":preview_png(crop)}),"source":"saved-composite"}
     # In-memory only: display this board even if it was hidden, preserving child visibility.
+    previous=[]
     ancestor=board
-    while ancestor is not None and ancestor is not archive:
-        ancestor.visible=True
-        ancestor=ancestor.parent
-    image=board.composite(force=False,viewport=board.bbox)
-    return {"key":board_key,"width":x2-x1,"height":y2-y1,**({"image":image} if raw else {"preview":preview_png(image)}),"source":"rendered"}
+    try:
+        while ancestor is not None and ancestor is not archive:
+            previous.append((ancestor,ancestor.visible))
+            ancestor.visible=True
+            ancestor=ancestor.parent
+        image=board.composite(force=False,viewport=board.bbox)
+        return {"key":board_key,"width":x2-x1,"height":y2-y1,**({"image":image} if raw else {"preview":preview_png(image)}),"source":"rendered"}
+    finally:
+        for ancestor,visible in reversed(previous):
+            ancestor.visible=visible
 
 
-def inspect_layer_previews(path: Path, keys, raw=False):
-    if path.stat().st_size>MAX_SOURCE_BYTES:raise ValueError("PSD too large")
-    archive=PSDImage.open(path)
-    if archive.width*archive.height>MAX_PIXELS:raise ValueError("PSD canvas too large")
+def inspect_layer_previews(path, keys, raw=False):
+    archive=open_warm_archive(path)
     all_layers=list(archive.descendants())
     if len(all_layers)>MAX_LAYERS:raise ValueError("Too many layers")
     ids=Counter(l.layer_id for l in all_layers if l.layer_id>=0)
@@ -509,11 +521,71 @@ def inspect_highlight(before: Path, after: Path, scope: str, key: str):
             "after":highlight_overlay(mb,(39,242,118,255))}
 
 
+def warm_scope(archive, composite, scope, key):
+    # 每个范围只渲染一次，预览图与差异高亮共享原始图像。
+    if archive is None:
+        return None,None
+    if scope=="document":
+        if composite is None:
+            raise ValueError("PSD 没有已保存的合成图")
+        return composite,None
+    if scope=="artboard":
+        try:
+            result=inspect_artboard(archive,key,raw=True,saved_composite=composite)
+        except ValueError as exc:
+            if str(exc)=="Artboard not found":
+                return None,None
+            raise
+    elif scope=="layer":
+        result=inspect_layer_previews(archive,[key],raw=True).get(key)
+        if result is None:
+            return None,None
+    else:
+        raise ValueError("非法预渲染范围")
+    if "error" in result:
+        raise ValueError(result["error"])
+    image=result.pop("image")
+    result["preview"]=preview_png(image)
+    return image,result
+
+
+def warm_comparison(before,after,requests,output):
+    # 同一次后台任务只打开两个 PSD 一次，逐项写入缓存并立即通知前端。
+    paths=(before,after)
+    archives=[open_warm_archive(p) if p.stat().st_size else None for p in paths]
+    composites=[a.topil() if a is not None else None for a in archives]
+    used=0
+    for item in requests:
+        a=b=ma=mb=ap=bp=None
+        scope,key=item["scope"],item["key"]
+        try:
+            a,ap=warm_scope(archives[0],composites[0],scope,key)
+            b,bp=warm_scope(archives[1],composites[1],scope,key)
+            ma,mb=difference_masks(a,b)
+            value={"before":highlight_overlay(ma,(255,65,86,255)),
+                   "after":highlight_overlay(mb,(39,242,118,255)),
+                   "beforePreview":ap,"afterPreview":bp}
+        except Exception as exc:
+            value={"error":"无法预渲染："+type(exc).__name__+"："+str(exc)}
+        data=json.dumps(value,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+        name="scope-"+uuid.uuid4().hex+".json"
+        (output/name).write_bytes(data)
+        used+=len(data)
+        print(json.dumps({"scope":scope,"key":key,"file":name,"size":len(data)},ensure_ascii=True),flush=True)
+        del data,value
+        # 单个范围可能较大，限制一次写入批次的总大小，后续范围由前端重新排队。
+        if used>=128*1024*1024:
+            break
+
+
 if __name__ == "__main__":
     if len(sys.argv) not in (2,3,4,6):
         sys.exit("Usage: inspect_psd.py <PSD/PSB> [--summary | --artboard <key> | --layers <json>]")
     sys.stdout.reconfigure(encoding="utf-8")
-    if len(sys.argv)==6 and sys.argv[2]=="--highlight":
+    if len(sys.argv)==6 and sys.argv[2]=="--warm":
+        warm_comparison(Path(sys.argv[1]),Path(sys.argv[3]),json.loads(Path(sys.argv[4]).read_text(encoding="utf-8")),Path(sys.argv[5]))
+        sys.exit(0)
+    elif len(sys.argv)==6 and sys.argv[2]=="--highlight":
         result=inspect_highlight(Path(sys.argv[1]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif len(sys.argv)==4 and sys.argv[2]=="--layers":
         result=inspect_layer_previews(Path(sys.argv[1]),json.loads(sys.argv[3]))

@@ -2,7 +2,9 @@
 const vscode = require("vscode");
 const path = require("node:path");
 const {randomBytes}=require("node:crypto");
-const {parseBytes,parseHighlight} = require("./backend");
+const {parseBytes,parseWarm} = require("./backend");
+const fsp=require("node:fs/promises");
+const os=require("node:os");
 const {compare} = require("./compare");
 const VIEW = "psdDiff.viewer";
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -13,19 +15,19 @@ function contentPage(body,interactive=false) {
   const nonce=randomBytes(16).toString("hex");
   return '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'nonce-'+nonce+'\';"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
   'body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);background:var(--vscode-editor-background);margin:0;padding:16px}' +
-  '.preview{min-height:126px;display:flex;align-items:center;justify-content:center;background-color:#777;background-image:conic-gradient(#999 25%,#777 0 50%,#999 0 75%,#777 0);background-size:20px 20px;border:1px solid var(--vscode-panel-border);padding:12px}' +
-  '.preview img{max-width:100%;max-height:480px;height:auto;object-fit:contain}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair h3{margin:0 0 8px}.details{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--vscode-descriptionForeground);font-size:12px;margin:8px 0}.preview-dimensions{min-width:0}.warn{color:var(--vscode-editorWarning-foreground)}' +
+  '.preview{min-height:126px;display:flex;align-items:center;justify-content:center;padding:0}.preview img{max-width:100%;max-height:480px;height:auto;object-fit:contain}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair h3{margin:0 0 8px}.details{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--vscode-descriptionForeground);font-size:12px;margin:8px 0}.preview-dimensions{min-width:0}.warn{color:var(--vscode-editorWarning-foreground)}' +
   'h2,h3{font-weight:500}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere}' +
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
   '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;height:24px;font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-count{flex-shrink:0;white-space:nowrap}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
   '.solo-header{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0;margin-left:auto;height:24px;color:var(--vscode-descriptionForeground)}.solo-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.solo-header button{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;padding:0;line-height:1;background:none;border:0;border-radius:3px;color:var(--vscode-foreground);cursor:pointer;font-size:18px}.solo-header button:hover{background:var(--vscode-toolbar-hoverBackground)}.layer-filter tr[data-layer]{cursor:pointer}.layer-filter tr[data-layer]:hover{outline:1px solid var(--vscode-focusBorder)}.layer-filter tr.selected-layer{outline:2px solid var(--vscode-focusBorder);outline-offset:-2px}.metadata-bar{margin:10px 0 4px}.metadata-bar h3{margin:0 0 6px}.metadata-bar tr.modified{background:rgba(204,160,36,.23);color:var(--vscode-foreground)}.metadata-bar td{overflow-wrap:anywhere}.metadata-bar td:first-child{width:35%}.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:flex;flex-wrap:wrap;gap:6px}.artboard-buttons button{min-width:85px;width:max-content;white-space:nowrap;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
-  '.preview-stack{position:relative;display:inline-block;line-height:0;max-width:100%;max-height:480px}.preview-stack .base-preview{display:block;max-width:100%;max-height:480px}.preview-stack .pixel-highlight{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;pointer-events:none}.layer-controls{display:flex;align-items:center;gap:5px}.highlight-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.highlight-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.highlight-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.highlight-toggle .show-diff{position:absolute;opacity:0;width:1px;height:1px;margin:0}.highlight-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.highlight-toggle:has(.show-diff:checked){background:var(--vscode-toolbar-activeBackground,rgba(128,128,128,.22));color:var(--vscode-foreground)}.highlight-toggle:not(:has(.show-diff:checked)) .diff-rays{opacity:.45}.highlight-note{margin-left:auto;text-align:right;color:var(--vscode-descriptionForeground);font-size:12px;flex-shrink:0;max-width:60%;overflow-wrap:anywhere}.highlight-note .swatch{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:5px}' +
+  '.preview-stack{position:relative;display:block;flex:none;line-height:0;max-width:100%;max-height:480px;background-color:#777;background-image:conic-gradient(#999 25%,#777 0 50%,#999 0 75%,#777 0);background-size:20px 20px;box-shadow:0 0 0 1px var(--vscode-panel-border)}.preview-stack .base-preview{display:block;width:100%;height:100%;max-width:100%;max-height:480px;object-fit:contain}.preview-stack .pixel-highlight{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;pointer-events:none}.layer-controls{display:flex;align-items:center;gap:5px}.highlight-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.highlight-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.highlight-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.highlight-toggle .show-diff{position:absolute;opacity:0;width:1px;height:1px;margin:0}.highlight-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.highlight-toggle:has(.show-diff:checked){background:var(--vscode-toolbar-activeBackground,rgba(128,128,128,.22));color:var(--vscode-foreground)}.highlight-toggle:not(:has(.show-diff:checked)) .diff-rays{opacity:.45}.highlight-note{margin-left:auto;text-align:right;color:var(--vscode-descriptionForeground);font-size:12px;flex-shrink:0;max-width:60%;overflow-wrap:anywhere}.highlight-note .swatch{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:5px}' +
   '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); const diff=document.querySelector(".show-diff"); if(diff)diff.addEventListener("change",()=>vscode.postMessage({type:"showDiff",value:diff.checked})); document.querySelectorAll("[data-layer]").forEach(row=>{row.addEventListener("click",()=>vscode.postMessage({type:"layer",value:row.dataset.layer}));row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();row.click();}});});document.querySelector("[data-clear-layer]")?.addEventListener("click",()=>vscode.postMessage({type:"layer",value:""}));document.querySelectorAll("[data-board]").forEach(button=>button.addEventListener("click",()=>vscode.postMessage({type:"artboard",value:button.dataset.board}))); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
 }
 function preview(doc) {
   const valid=data=>typeof data==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data);
   const overlay=valid(doc.highlight?.image)?'<img class="pixel-highlight" alt="" aria-hidden="true" src="'+doc.highlight.image+'">':"";
-  const img=valid(doc.preview)?'<span class="preview-stack"><img class="base-preview" alt="PSD 合成图" src="'+doc.preview+'">'+overlay+'</span>':'<span>'+esc(doc.previewStatus||"未保存合成预览")+'</span>';
+  const w=Math.max(1,doc.width||1),h=Math.max(1,doc.height||1),displayWidth=Math.min(w,1800,480*w/h);
+  const img=valid(doc.preview)?'<span class="preview-stack" style="width:min(100%,'+displayWidth+'px);aspect-ratio:'+w+'/'+h+'"><img class="base-preview" alt="PSD 合成图" src="'+doc.preview+'">'+overlay+'</span>':'<span>'+esc(doc.previewStatus||"未保存合成预览")+'</span>';
   const note=doc.highlight?.enabled?'<span class="highlight-note">'+(overlay?'<span class="swatch" style="background:'+(doc.highlight.side==="before"?"#ff4156":"#27f276")+'"></span>'+ (doc.highlight.side==="before"?"旧版差异":"新版差异"):esc(doc.highlight.status||"当前预览没有可见像素差异"))+'</span>':"";
   return '<div class="preview"'+(doc.soloFrame&&!doc.preview&&doc.width>0&&doc.height>0?' style="aspect-ratio:'+doc.width+'/'+doc.height+';max-height:480px"':'')+'>'+img+'</div><div class="details"><span class="preview-dimensions">'+esc(doc.width)+' × '+esc(doc.height)+' · '+esc(doc.depth)+' bit · '+esc(doc.mode)+' · '+doc.layers.length+' 个图层</span>'+note+'</div>';
 }
@@ -158,7 +160,7 @@ class Provider {
         return this.refresh(doc,revision,source.token).finally(()=>{
           if(doc.refreshSource===source)doc.refreshSource=undefined;
           doc.refreshing=false;this.pumpLayers(doc);
-          for(const p of this.panels.get(doc.uri.toString())||[])if(p.psdHighlight)this.ensureHighlight(p);
+          for(const p of this.panels.get(doc.uri.toString())||[])this.ensureHighlight(p);
           source.dispose();
         });
       }).catch(e=>this.log.appendLine(String(e.message||e)));
@@ -212,9 +214,9 @@ class Provider {
     const boards=panel.psdBoardChoices||doc.model.artboards||[];
     if(panel.psdBoard&&!boards.some(b=>b.key===panel.psdBoard))panel.psdBoard="";
     panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards,panel.psdSide,panel.psdLayer,panel.psdSoloInfo,this.highlightView(panel));
-    if(panel.psdLayer)this.queueLayerPreviews(doc,[panel.psdLayer],true);
+    if(panel.psdHighlightPair)this.ensureHighlight(panel);
+    else if(panel.psdLayer)this.queueLayerPreviews(doc,[panel.psdLayer],true);
     else if(panel.psdBoard)this.ensureArtboard(doc,panel.psdBoard);
-    if(panel.psdHighlight)this.ensureHighlight(panel);
   }
   setArtboard(panel,key){
     if(typeof key!=="string"||(key&&!(panel.psdBoardChoices||panel.psdDoc.model.artboards||[]).some(b=>b.key===key)))return;
@@ -224,6 +226,7 @@ class Provider {
       if(peer.psdDoc.artboardPending!==key)peer.psdDoc.artboardSource?.cancel();
       this.paint(peer.psdDoc,peer);
     }
+    this.ensureHighlight(panel,true);
   }
   ensureArtboard(doc,key){
     if(doc.disposed||doc.artboardCache.has(key)||doc.artboardPending===key||!(doc.model.artboards||[]).some(b=>b.key===key))return;
@@ -266,6 +269,7 @@ class Provider {
       if(chosen?.board)peer.psdBoard=chosen.board;
       this.paint(peer.psdDoc,peer);
     }
+    this.ensureHighlight(panel,true);
   }
   queueLayerPreviews(doc,keys,priority=false){
     if(doc.disposed||!doc.model)return;
@@ -332,8 +336,21 @@ class Provider {
     return {enabled:true,side,image:cached?.[side]||null,status:cached?.error||(cached?"当前预览没有可见像素差异":"正在计算像素差异…")};
   }
   invalidateHighlight(pair){
-    if(!pair)return;
-    pair.source?.cancel();pair.cache.clear();pair.pending=undefined;
+    if(!pair||pair.disposed)return;
+    pair.disposed=true;
+    pair.source?.cancel();pair.cache.clear();pair.cacheSizes.clear();pair.disk.clear();pair.completed.clear();pair.scopes.clear();
+    for(const doc of [pair.a,pair.b]){
+      doc.layerCache.clear();doc.layerPrepared.clear();
+      doc.artboardCache=new Map(Object.entries(doc.model?.artboardCrops||{}));
+    }
+    // 等待子进程及读取任务退出后再删除本次对比独占的缓存目录。
+    const tasks=[pair.task,pair.loadTask,...pair.reading.values()].filter(Boolean);
+    pair.cleanup=Promise.allSettled(tasks).then(async()=>{
+      const dir=await pair.dir?.catch(()=>null);
+      if(dir&&path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith("vscode-psd-warm-")){
+        await fsp.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+      }
+    }).catch(e=>this.log.appendLine(String(e.message||e)));
   }
   releaseHighlight(panel){
     const pair=panel.psdHighlightPair;
@@ -341,52 +358,142 @@ class Provider {
     panel.psdHighlightPair=undefined;
     pair.panels.delete(panel);
     if(pair.panels.size<2){
-      this.invalidateHighlight(pair);pair.disposed=true;
+      this.invalidateHighlight(pair);
       for(const other of pair.panels)if(other.psdHighlightPair===pair)other.psdHighlightPair=undefined;
       pair.panels.clear();
     }
   }
   setHighlight(panel,value){
     if(typeof value!=="boolean"||!panel.psdResult)return;
-    const peers=panel.psdPeers||[panel],pair=panel.psdHighlightPair;
+    const peers=panel.psdPeers||[panel];
     for(const peer of peers){peer.psdHighlight=value;peer.psdHighlightChangedAt=Date.now();}
-    if(!value){pair?.source?.cancel();if(pair)pair.pending=undefined;}
+    // 关闭高亮只隐藏覆盖层，后台仍继续准备其他范围。
     for(const peer of peers)if(peer.psdDoc?.model)this.paint(peer.psdDoc,peer);
+    if(value)this.ensureHighlight(panel,true);
   }
-  ensureHighlight(panel){
-    const pair=panel.psdHighlightPair;
-    if(!pair||pair.disposed||!panel.psdHighlight||pair.a.refreshing||pair.b.refreshing)return;
+  queueWarm(pair,scope,key){
+    const cacheKey=JSON.stringify([scope,key]);
+    if(!pair.scopes.has(cacheKey))pair.scopes.set(cacheKey,{scope,key,cacheKey});
+    return cacheKey;
+  }
+  primeWarm(pair,result,boards){
+    this.queueWarm(pair,"document","");
+    for(const row of result.rows)this.queueWarm(pair,"layer",row.key);
+    for(const board of boards)this.queueWarm(pair,"artboard",board.key);
+  }
+  warmActiveKeys(pair){
+    return new Set([...pair.panels].map(p=>this.highlightScope(p).cacheKey));
+  }
+  storeWarm(pair,cacheKey,value){
+    if(pair.disposed)return;
+    pair.cache.delete(cacheKey);pair.cache.set(cacheKey,value);pair.cacheSizes.set(cacheKey,pair.disk.get(cacheKey)?.size||0);
+    const [scope,key]=JSON.parse(cacheKey);
+    const apply=(doc,preview)=>{
+      if(!preview&&!value.error)return;
+      if(scope==="layer"&&doc.model?.layers.some(l=>l.key===key)){
+        doc.layerPrepared.add(key);doc.layerCache.set(key,preview||{error:value.error});
+      }else if(scope==="artboard"&&doc.model?.artboards?.some(b=>b.key===key)){
+        doc.artboardCache.set(key,preview||{error:value.error});
+      }
+    };
+    apply(pair.a,value.beforePreview);apply(pair.b,value.afterPreview);
+    const active=this.warmActiveKeys(pair);
+    let size=[...pair.cacheSizes.values()].reduce((n,v)=>n+v,0);
+    for(const [k] of pair.cache){
+      if(size<=48*1024*1024)break;
+      if(active.has(k))continue;
+      pair.cache.delete(k);size-=pair.cacheSizes.get(k)||0;pair.cacheSizes.delete(k);
+      const [type,id]=JSON.parse(k);
+      for(const doc of [pair.a,pair.b]){
+        if(type==="layer")doc.layerCache.delete(id);
+        else if(type==="artboard")doc.artboardCache.delete(id);
+      }
+    }
+    for(const p of pair.panels)if(p.psdDoc?.model&&this.highlightScope(p).cacheKey===cacheKey)this.paint(p.psdDoc,p);
+  }
+  loadWarm(pair,cacheKey){
+    if(pair.disposed||pair.cache.has(cacheKey)||pair.reading.has(cacheKey))return;
+    const item=pair.disk.get(cacheKey);
+    if(!item)return;
+    const task=(pair.loadTask||Promise.resolve()).catch(()=>{}).then(async()=>{
+      if(pair.disposed||pair.disk.get(cacheKey)!==item)return;
+      try{
+        const value=JSON.parse(await fsp.readFile(item.path,"utf8"));
+        if(!pair.disposed&&pair.disk.get(cacheKey)===item)this.storeWarm(pair,cacheKey,value);
+      }catch(e){
+        if(!pair.disposed&&pair.disk.get(cacheKey)===item){pair.disk.delete(cacheKey);pair.diskBytes-=item.size;pair.completed.delete(cacheKey);this.storeWarm(pair,cacheKey,{error:"无法读取预渲染缓存："+String(e.message||e)});}
+      }
+    }).finally(()=>pair.reading.delete(cacheKey));
+    pair.reading.set(cacheKey,task);pair.loadTask=task;
+  }
+  ensureHighlight(panel,priority=false){
+    const pair=panel?.psdHighlightPair;
+    if(!pair||pair.disposed||pair.a.refreshing||pair.b.refreshing)return;
     const {scope,key,cacheKey}=this.highlightScope(panel);
-    if(pair.cache.has(cacheKey)||pair.pending===cacheKey)return;
-    pair.source?.cancel();
+    this.queueWarm(pair,scope,key);
+    if(pair.cache.has(cacheKey))return;
+    if(pair.disk.has(cacheKey)){this.loadWarm(pair,cacheKey);return;}
+    if(priority){
+      pair.completed.delete(cacheKey);
+      pair.priorityKey=cacheKey;
+      if(pair.source&&pair.runningFirst!==cacheKey)pair.source.cancel();
+    }
+    this.pumpWarm(pair);
+  }
+  pumpWarm(pair){
+    if(!pair||pair.disposed||pair.source||pair.a.refreshing||pair.b.refreshing)return;
+    const requests=[...pair.scopes.values()].filter(r=>!pair.completed.has(r.cacheKey)&&!pair.disk.has(r.cacheKey));
+    if(!requests.length)return;
+    if(pair.priorityKey){
+      const i=requests.findIndex(r=>r.cacheKey===pair.priorityKey);
+      if(i>0)requests.unshift(...requests.splice(i,1));
+    }
+    pair.priorityKey=undefined;
+    pair.runningFirst=requests[0].cacheKey;
     const source=new vscode.CancellationTokenSource();
-    pair.source=source;pair.pending=cacheKey;
+    pair.source=source;
     const am=pair.a.model,bm=pair.b.model;
     const valid=()=>!pair.disposed&&!source.token.isCancellationRequested&&pair.a.model===am&&pair.b.model===bm;
-    const oldTask=pair.task||Promise.resolve();
-    pair.task=oldTask.catch(()=>{}).then(async()=>{
+    const previous=pair.task||Promise.resolve();
+    pair.task=previous.catch(()=>{}).then(async()=>{
       if(!valid())return;
       try{
+        if(!pair.dir)pair.dir=fsp.mkdtemp(path.join(os.tmpdir(),"vscode-psd-warm-"));
+        const dir=await pair.dir;
         const read=d=>d.model===EMPTY?Promise.resolve(Buffer.alloc(0)):vscode.workspace.fs.readFile(d.uri);
         const [a,b]=await Promise.all([read(pair.a),read(pair.b)]);
         if(!valid())return;
         const setting=vscode.workspace.getConfiguration("psdDiff",pair.b.uri).get("pythonPath");
-        const value=await parseHighlight(a,b,this.context.extensionPath,setting,source.token,scope,key);
-        if(!valid())return;
-        pair.cache.set(cacheKey,value);
-        let size=[...pair.cache.values()].reduce((n,v)=>n+(v.before?.length||0)+(v.after?.length||0),0);
-        for(const [k,v] of pair.cache){
-          if(size<=16*1024*1024&&pair.cache.size<=8)break;
-          if(k===cacheKey)continue;
-          pair.cache.delete(k);size-=(v.before?.length||0)+(v.after?.length||0);
+        await parseWarm(a,b,requests.map(({scope,key})=>({scope,key})),dir,this.context.extensionPath,setting,source.token,record=>{
+          if(!valid())return;
+          if(!/^scope-[0-9a-f]{32}\.json$/.test(record.file)||!Number.isSafeInteger(record.size)||record.size<0)throw Error("预渲染缓存记录无效");
+          const cacheKey=JSON.stringify([record.scope,record.key]);
+          if(!pair.scopes.has(cacheKey))throw Error("预渲染范围无效");
+          pair.completed.add(cacheKey);
+          pair.runningFirst=requests.find(r=>!pair.completed.has(r.cacheKey))?.cacheKey;
+          const item={path:path.join(dir,record.file),size:record.size};
+          pair.disk.set(cacheKey,item);pair.diskBytes+=item.size;
+          // 普通文件的结果全部缓存，超大文件保留当前范围和有限的磁盘缓存。
+          const active=this.warmActiveKeys(pair);
+          for(const [k,v] of pair.disk){
+            if(pair.diskBytes<=512*1024*1024)break;
+            if(k===cacheKey||active.has(k)||pair.reading.has(k))continue;
+            pair.disk.delete(k);pair.diskBytes-=v.size;
+            void fsp.unlink(v.path).catch(()=>{});
+          }
+          let size=[...pair.cacheSizes.values()].reduce((n,v)=>n+v,0);
+          if(active.has(cacheKey)||size+item.size<=48*1024*1024)this.loadWarm(pair,cacheKey);
+        });
+      }catch(e){
+        if(valid())for(const r of requests)if(!pair.completed.has(r.cacheKey)){
+          pair.completed.add(r.cacheKey);
+          this.storeWarm(pair,r.cacheKey,{error:"无法预渲染："+String(e.message||e)});
         }
-      }catch(e){if(valid())pair.cache.set(cacheKey,{error:"无法高亮像素差异："+String(e.message||e)});}
-    }).finally(()=>{
-      if(pair.source===source){
-        pair.source=undefined;pair.pending=undefined;
-        if(valid())for(const p of pair.panels)if(p.psdHighlight&&p.psdDoc?.model&&this.highlightScope(p).cacheKey===cacheKey)this.paint(p.psdDoc,p);
       }
+    }).finally(()=>{
+      if(pair.source===source){pair.source=undefined;pair.runningFirst=undefined;}
       source.dispose();
+      this.pumpWarm(pair);
     });
   }
   setShowAll(panel,message){
@@ -406,12 +513,15 @@ class Provider {
       const peers=[...(this.panels.get(a.uri.toString())||[]),...(this.panels.get(b.uri.toString())||[])].filter(p=>p.visible);
       if(peers.length===2){
         const existing=peers.map(p=>p.psdHighlightPair).find(h=>h&&!h.disposed&&h.a===a&&h.b===b&&h.signature===signature);
-        const highlightPair=existing||{a,b,signature,cache:new Map(),panels:new Set()};
+        const previousPairs=[...new Set(peers.map(p=>p.psdHighlightPair).filter(Boolean))];
+        if(!existing)for(const doc of [a,b]){doc.layerQueue.clear();doc.layerSource?.cancel();doc.artboardSource?.cancel();}
+        const highlightPair=existing||{a,b,signature,cache:new Map(),cacheSizes:new Map(),disk:new Map(),scopes:new Map(),completed:new Set(),reading:new Map(),diskBytes:0,panels:new Set(),task:Promise.allSettled([...previousPairs.map(p=>p.task),a.refreshTask,b.refreshTask])};
         const latestHighlight=peers.reduce((x,y)=>(y.psdHighlightChangedAt||0)>(x.psdHighlightChangedAt||0)?y:x);
         for(const peer of peers){
           if(peer.psdHighlightPair!==highlightPair){peer.psdSignature=undefined;this.releaseHighlight(peer);peer.psdHighlightPair=highlightPair;highlightPair.panels.add(peer);}
           peer.psdHighlight=!!latestHighlight.psdHighlight;peer.psdHighlightChangedAt=latestHighlight.psdHighlightChangedAt||0;
         }
+        this.primeWarm(highlightPair,result,boards);
         const latest=peers.reduce((x,y)=>(y.psdShowAllChangedAt||0)>(x.psdShowAllChangedAt||0)?y:x);
         const latestBoard=peers.reduce((x,y)=>(y.psdBoardChangedAt||0)>(x.psdBoardChangedAt||0)?y:x);
         for(const peer of peers){peer.psdPeers=peers;peer.psdShowAll=!!latest.psdShowAll;peer.psdShowAllChangedAt=latest.psdShowAllChangedAt||0;peer.psdBoard=latestBoard.psdBoard||"";peer.psdBoardChangedAt=latestBoard.psdBoardChangedAt||0;}
@@ -422,8 +532,9 @@ class Provider {
           panel.psdSignature=signature;panel.psdResult=result;panel.psdBoardChoices=boards;panel.psdSide=d===a?"before":"after";
           this.paint(d,panel);
         }
-        this.queueLayerPreviews(d,result.rows.map(r=>r.key));
+        if(peers.length!==2)this.queueLayerPreviews(d,result.rows.map(r=>r.key));
       }
+      if(peers.length===2)this.pumpWarm(peers[0].psdHighlightPair);
     };
     for(const group of vscode.window.tabGroups.all){
       const input=group.activeTab?.input;

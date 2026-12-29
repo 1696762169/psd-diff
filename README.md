@@ -1,6 +1,6 @@
 # PSD Diff
 
-正式版 1.0.0。独显状态和差异高亮提示分别与图层数量及图像信息同行显示，减少操作时的布局跳动。
+正式版 1.0.1。独显状态和差异高亮提示分别与图层数量及图像信息同行显示，减少操作时的布局跳动。
 
 VS Code 的只读 PSD / PSB 差异查看器。点击源代码管理中的 PSD 变更，左右分别展示 Git 版本与当前版本的合成预览和图层信息。右键 PSD，选择 PSD Diff: Compare Git Changes，查看集中式图层差异报告。
 
@@ -37,3 +37,5 @@ VS Code 的只读 PSD / PSB 差异查看器。点击源代码管理中的 PSD �
 ## Agent CLI 与独立 Skill
 
 在任意 Git 仓库中分析 PSD：node src/cli.js --repo <仓库> --file <PSD路径> --json。默认 HEAD 与工作区比较，支持 --base、--target、--old-file、--before 与 --after。按需 --render-layer 或 --render-artboard 并指定 --output-dir 导出图像。python tools/package_skill.py 生成 dist/psd-diff-skill.zip；可额外传入绝对的 psd-diff skill 目录安装自包含脚本。Skill 内使用其自己的 scripts/.venv，直接调用 CLI，无需引用插件仓库。
+
+对比打开后后台批量预渲染整图、全部画板和发生变化的图层，同步缓存两侧预览与差异高亮；点击未准备的范围会优先处理。内存缓存有限，较大的缓存临时存放于磁盘，关闭对比或保存后取消旧任务并清理。透明棋盘仅覆盖居中的真实图片范围，不拉伸、不放大。

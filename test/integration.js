@@ -37,6 +37,13 @@ async function run(){
     provider.setShowAll(workPanel,{type:"showAll",value:true});
     result.eyeSync=true;
     assert.ok([workPanel,oldPanel].every(p=>p.webview.html.includes('class="show-diff"')&&!p.webview.html.includes('class="pixel-highlight"')));
+    const warmPair=workPanel.psdHighlightPair;
+    await waitFor(()=>warmPair.scopes.size>1&&warmPair.completed.size===warmPair.scopes.size,45000);
+    await waitFor(()=>warmPair.cache.has(JSON.stringify(["document",""]))&&workPanel.psdResult.rows.every(r=>workPanel.psdDoc.layerCache.get(r.key)?.preview),25000);
+    assert.ok([workPanel,oldPanel].every(p=>!p.psdHighlight));
+    assert.ok(workPanel.webview.html.includes('class="preview-stack" style="width:min(100%,'));
+    result.prewarm={documentAndLayers:true,centeredPreview:true};
+
     provider.setHighlight(workPanel,true);
     assert.equal(oldPanel.psdHighlight,true);
     await waitFor(()=>[workPanel,oldPanel].every(p=>p.webview.html.includes('class="pixel-highlight"')),30000);
@@ -110,6 +117,12 @@ async function run(){
     assert.equal(cancelled,2);
     result.lifecycle={maxConcurrent:peak,cancelledOnNewSave:true,cancelledOnClose:true};
     assert.ok(!highlightPair||highlightPair.disposed&&highlightPair.cache.size===0);
+    if(highlightPair?.dir){
+      const dir=await highlightPair.dir;
+      await highlightPair.cleanup;
+      await assert.rejects(fs.stat(dir),{code:"ENOENT"});
+      result.prewarm.cacheRemoved=true;
+    }
     result.pixelHighlight.released=true;
     assert.equal(work.layerCache.size,0);assert.equal(work.layerQueue.size,0);assert.equal(work.model,undefined);
     provider.model=originalModel;
@@ -123,6 +136,12 @@ async function run(){
     const boardPanels=boardDocs.map(d=>[...provider.panels.get(d.uri.toString())][0]);
     await waitFor(()=>boardPanels.every(p=>p.psdPeers?.length===2));
     const big=boardDocs[0].model.artboards.find(b=>b.name==="Big").key;
+    const boardWarm=boardPanels[0].psdHighlightPair;
+    await waitFor(()=>boardWarm.scopes.size>2&&boardWarm.completed.size===boardWarm.scopes.size,75000);
+    await waitFor(()=>boardDocs.every(d=>d.artboardCache.get(big)?.preview),25000);
+    assert.ok(boardWarm.disk.has(JSON.stringify(["artboard",big])));
+    result.prewarm.hiddenArtboard=true;
+
     provider.setArtboard(boardPanels[0],big);
     assert.ok(boardPanels.every(p=>p.psdBoard===big));
     await waitFor(()=>boardDocs.every(d=>d.artboardCache.get(big)?.preview),40000);
