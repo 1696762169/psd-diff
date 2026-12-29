@@ -19,7 +19,7 @@ function contentPage(body,interactive=false) {
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
   '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
   '.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
-  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});}</script>':"")+'</body></html>';
+  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
 }
 function preview(doc) {
   const img = doc.preview && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(doc.preview) ? '<img alt="PSD 合成图" src="'+doc.preview+'">' : '<span>未保存合成预览</span>';
@@ -151,16 +151,28 @@ class Provider {
     panel.webview.onDidReceiveMessage(message=>this.setShowAll(panel,message));
     panel.webview.html=doc.error?contentPage('<p class="error">'+esc(doc.error)+'</p>'):renderSingle(doc);
     this.log.appendLine(JSON.stringify({event:"preview",scheme:doc.uri.scheme,file:path.posix.basename(doc.uri.path)}));
-    panel.onDidDispose(()=>{views.delete(panel);if(!views.size)this.panels.delete(key);});
+    panel.onDidDispose(()=>{for(const peer of panel.psdPeers||[])if(peer!==panel)peer.psdPeers=undefined;panel.psdPeers=undefined;views.delete(panel);if(!views.size)this.panels.delete(key);});
     panel.onDidChangeViewState(()=>this.updateVisibleDiff());
     this.updateVisibleDiff();
   }
-  setShowAll(panel,message){if(message?.type==="showAll"&&typeof message.value==="boolean")panel.psdShowAll=message.value;}
+  setShowAll(panel,message){
+    if(message?.type!=="showAll"||typeof message.value!=="boolean")return;
+    for(const peer of panel.psdPeers||[panel]){
+      peer.psdShowAll=message.value;
+      peer.psdShowAllChangedAt=Date.now();
+      if(peer!==panel)peer.webview.postMessage({type:"showAll",value:message.value});
+    }
+  }
   updateVisibleDiff(){
     const pair=(a,b)=>{
       if(!a?.model||!b?.model||a.error||b.error)return;
       const result=compare(a.model,b.model);
       const signature=a.model.fileHash+":"+b.model.fileHash;
+      const peers=[...(this.panels.get(a.uri.toString())||[]),...(this.panels.get(b.uri.toString())||[])].filter(p=>p.visible);
+      if(peers.length===2){
+        const latest=peers.reduce((x,y)=>(y.psdShowAllChangedAt||0)>(x.psdShowAllChangedAt||0)?y:x);
+        for(const peer of peers){peer.psdPeers=peers;peer.psdShowAll=!!latest.psdShowAll;peer.psdShowAllChangedAt=latest.psdShowAllChangedAt||0;}
+      }
       for(const d of [a,b]){
         for(const panel of this.panels.get(d.uri.toString())||[]){
           if(panel.psdSignature===signature)continue;

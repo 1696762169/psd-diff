@@ -14,6 +14,7 @@ for(const name of ["small_ui","common_ui","regiment"]){
     catch(e){if(e.code==="ENOENT")return;throw e;}
     const [a,b]=await Promise.all(bytes.map(v=>parseBytes(v,repo)));
     assert.ok(a.layers.length>0 && b.layers.length>0);
+    assert.deepEqual([...a.warnings,...b.warnings],[]);
     assert.ok(a.preview.startsWith("data:image/png;base64,"));
     const r=compare(a,b);
     console.log(name,JSON.stringify({layers:[a.layers.length,b.layers.length],exact:r.exact,compositeChanged:r.compositeChanged,complete:r.complete,rows:r.rows,warnings:[...a.warnings,...b.warnings]}));
@@ -35,4 +36,17 @@ test("Photoshop order, real UI resources with nested groups",async()=>{
   const firstBig=model.layers.findIndex(l=>l.name==="Big"&&l.depth===0);
   assert.ok(firstBig>1 && model.layers[1].depth>0);
   console.log("UI resources:",model.layers.length,"layers; root order:",roots.map(l=>l.name).join(", "));
+});
+
+test("UI resources visibility and pixel regression",async()=>{
+  let bytes;try{bytes=await Promise.all(["before","after"].map(v=>fs.readFile(fixture("ui_resources-"+v))));}catch(e){if(e.code==="ENOENT")return;throw e;}
+  const [a,b]=await Promise.all(bytes.map(v=>parseBytes(v,repo)));
+  assert.deepEqual([...a.warnings,...b.warnings],[]);
+  const r=compare(a,b);
+  console.log("UI resources diff:",JSON.stringify(r.rows));
+  assert.ok(!r.rows.some(x=>["id:196","id:193","id:220","id:41","id:34","id:17"].includes(x.key)),"derived bounds/vector changes should not be marked");
+  const oldBig=a.layers.find(l=>l.key==="id:183"),newBig=b.layers.find(l=>l.key==="id:183");
+  assert.equal(r.rows.some(x=>x.key==="id:183"&&x.fields.length===1),oldBig.visible!==newBig.visible);
+  assert.ok(r.rows.some(x=>x.key==="id:3"&&x.fields.length===1));
+  assert.ok(r.rows.some(x=>x.visual&&x.path.endsWith("/start_btn")),"real paint change must remain");
 });

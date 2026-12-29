@@ -12,6 +12,7 @@ from pathlib import Path
 
 from psd_tools import PSDImage
 from psd_tools.constants import Tag
+from psd_tools.psd.vector import Subpath
 
 MAX_SOURCE_BYTES = 256 * 1024 * 1024
 MAX_PIXELS = 64_000_000
@@ -50,15 +51,43 @@ def block_bytes(value):
     return repr(value).encode("utf-8")
 
 
+def vector_masks(layer, width, height):
+    result = {}
+    for tag in (Tag.VECTOR_MASK_SETTING1, Tag.VECTOR_MASK_SETTING2):
+        if tag not in layer.tagged_blocks:
+            continue
+        mask = layer.tagged_blocks[tag].data
+        records = []
+        for record in mask.path or []:
+            if isinstance(record, Subpath):
+                points = []
+                for knot in record:
+                    coords = []
+                    for y, x in (knot.preceding, knot.anchor, knot.leaving):
+                        coords.extend((x * width, y * height))
+                    points.append({"selector": int(knot.selector.value), "coords": coords})
+                # Preserve all stored subpath properties, including undocumented flags.
+                records.append({"selector": int(record.selector.value), "header": record.tobytes()[:24].hex(), "points": points})
+            else:
+                records.append({"selector": int(record.selector.value), "data": record.tobytes().hex()})
+        result[tag.value.decode("ascii")] = {"version": mask.version, "flags": mask.flags, "records": records}
+    return result
+
+
 def layer_tags(layer):
     """Keep meaningful descriptors; remove only Photoshop's volatile layerTime."""
     out = {}
     for key, block in layer.tagged_blocks.items():
         name = key.value if hasattr(key, "value") else key
         name = name.decode("ascii", "replace") if isinstance(name, bytes) else str(name)
-        if name in ("lyid", "luni"):
+        if name in ("lyid", "luni", "vmsk", "vsms"):
             continue
-        if name == "shmd":
+        if name in ("lsct", "lsdk") and getattr(block.data, "kind", None) in (1, 2):
+            data=copy.deepcopy(block.data)
+            # OPEN_FOLDER vs CLOSED_FOLDER is only Photoshop's disclosure state.
+            data.kind=type(data.kind)(1)
+            out[name]=digest(block_bytes(data))
+        elif name == "shmd":
             items = []
             for item in block.data:
                 data = getattr(item, "data", None)
@@ -113,10 +142,12 @@ def inspect(path: Path):
                 warnings.append(f"{label}: 像素或蒙版无法读取（{type(exc).__name__}）")
                 complete = False
             try:
+                vectors = vector_masks(layer, archive.width, archive.height)
                 tags = layer_tags(layer)
             except Exception as exc:
                 warnings.append(f"{label}: 高级属性无法完整读取（{type(exc).__name__}）")
                 tags = None
+                vectors = None
                 complete = False
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
@@ -125,7 +156,7 @@ def inspect(path: Path):
                 "fillOpacity": int(getattr(layer, "fill_opacity", 255)),
                 "blend": getattr(layer.blend_mode, "name", str(layer.blend_mode)),
                 "clipping": bool(getattr(layer, "clipping", False)),
-                "pixelHash": pixels, "maskHash": mask_hash, "tags": tags,
+                "pixelHash": pixels, "maskHash": mask_hash, "vectorMask": vectors, "tags": tags,
                 "complete": complete,
             })
             if layer.is_group():

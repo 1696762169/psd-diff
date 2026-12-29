@@ -28,7 +28,14 @@ async function run(){
     const workPanel=[...provider.panels.get(uri.toString())][0];
     assert.ok(workPanel.webview.html.includes('class="eye-toggle"'));
     assert.ok(workPanel.webview.html.includes("script-src"));
+    const oldPanel=[...provider.panels.values()].flatMap(v=>[...v]).find(p=>p!==workPanel);
+    assert.ok(oldPanel);
     provider.setShowAll(workPanel,{type:"showAll",value:true});
+    assert.equal(oldPanel.psdShowAll,true);
+    provider.setShowAll(oldPanel,{type:"showAll",value:false});
+    assert.equal(workPanel.psdShowAll,false);
+    provider.setShowAll(workPanel,{type:"showAll",value:true});
+    result.eyeSync=true;
     result.tabs=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(t=>({label:t.label,type:t.input?.constructor?.name,keys:Object.keys(t.input||{}),viewType:t.input?.viewType})));
     assert.ok(entries.every(d=>d.model?.layers.length && !d.error));
     const work=entries.find(d=>d.uri.scheme==="file"), original=entries.find(d=>d.uri.scheme==="git");
