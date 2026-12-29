@@ -87,12 +87,17 @@ def inspect(path: Path):
     ids = Counter(l.layer_id for l in all_layers if l.layer_id >= 0)
     layers = []
     warnings = []
-    def walk(group, prefix=""):
+    def walk(group, prefix="", depth=0):
         siblings = Counter()
+        entries = []
         for index, layer in enumerate(group):
             siblings[layer.name] += 1
+            entries.append((index, layer, siblings[layer.name]))
+        # psd-tools iterates bottom-to-top; Photoshop's Layers panel is top-to-bottom.
+        # Reverse each group separately, retaining the stable stacking index and IDs.
+        for index, layer, occurrence in reversed(entries):
             label = f"{prefix}/{layer.name}" if prefix else layer.name
-            fallback = f"{label}#{siblings[layer.name]}"
+            fallback = f"{label}#{occurrence}"
             key = f"id:{layer.layer_id}" if layer.layer_id >= 0 and ids[layer.layer_id] == 1 else f"path:{fallback}"
             if layer.width * layer.height > MAX_PIXELS:
                 raise ValueError(f"图层超过像素分析上限：{label}")
@@ -115,7 +120,7 @@ def inspect(path: Path):
                 complete = False
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
-                "parent": prefix, "order": index, "bounds": list(layer.bbox),
+                "parent": prefix, "order": index, "depth": depth, "bounds": list(layer.bbox),
                 "visible": bool(layer.visible), "opacity": int(layer.opacity),
                 "fillOpacity": int(getattr(layer, "fill_opacity", 255)),
                 "blend": getattr(layer.blend_mode, "name", str(layer.blend_mode)),
@@ -124,7 +129,7 @@ def inspect(path: Path):
                 "complete": complete,
             })
             if layer.is_group():
-                walk(layer, fallback)
+                walk(layer, fallback, depth + 1)
     walk(archive)
     composite = archive.topil()
     if composite is None:

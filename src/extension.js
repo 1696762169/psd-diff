@@ -34,7 +34,7 @@ function diffRows(result) {
 function layerTable(doc) {
   return '<table><thead><tr><th>图层</th><th>类型</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+doc.layers.map(l=>{
     const b=l.bounds;
-    return '<tr><td>'+esc(l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+'</td><td>'+esc(l.kind)+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
+    return '<tr><td style="padding-left:'+(8+Math.min(20,l.depth||0)*14)+'px">'+esc(l.name||l.path)+(l.visible?"":" <span class=\"muted\">隐藏</span>")+'</td><td>'+esc(l.kind)+'</td><td>'+esc(b[2]-b[0])+' × '+esc(b[3]-b[1])+'</td><td>'+Math.round(l.opacity*100/255)+'%</td></tr>';
   }).join("")+'</tbody></table>';
 }
 function renderSingle(doc,result) {
