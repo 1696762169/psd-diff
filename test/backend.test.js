@@ -62,7 +62,11 @@ test("artboard previews render hidden boards on demand",async()=>{
   const model=await parseBytes(bytes,repo);
   assert.deepEqual(model.artboards.map(b=>b.name),["Main","Big"]);
   const board=model.artboards.find(b=>b.name==="Big");
+  const main=model.artboards.find(b=>b.name==="Main");
+  assert.equal(model.artboardCrops[main.key].source,"saved-composite");
+  assert.equal(model.artboardCrops[board.key],undefined);
   const preview=await parseBytes(bytes,repo,undefined,undefined,board.key);
+  assert.equal(preview.source,"rendered");
   assert.equal(preview.width,2520);assert.equal(preview.height,1440);
   assert.ok(preview.preview.startsWith("data:image/png;base64,"));
   assert.ok(model.layers.some(l=>l.name==="standard"&&l.artboard===board.key));

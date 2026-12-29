@@ -104,6 +104,26 @@ def layer_tags(layer):
     return out
 
 
+def crop_saved_artboard(archive, board, composite):
+    """Crop an existing composite only when it unambiguously represents this board."""
+    if composite is None or not board.visible or board.parent is not archive:
+        return None
+    if composite.size != (archive.width, archive.height):
+        return None
+    x1,y1,x2,y2=board.bbox
+    if not (0 <= x1 < x2 <= archive.width and 0 <= y1 < y2 <= archive.height):
+        return None
+    for other in archive:
+        if other is board or not other.visible:
+            continue
+        if other.kind != "artboard":
+            return None
+        a,b,c,d=other.bbox
+        if min(c,x2)>max(a,x1) and min(d,y2)>max(b,y1):
+            return None
+    return composite.crop(board.bbox)
+
+
 def inspect(path: Path):
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ValueError("文件超过 256 MiB 的安全分析上限。")
@@ -111,6 +131,7 @@ def inspect(path: Path):
     if archive.width * archive.height > MAX_PIXELS:
         raise ValueError("画布超过 6400 万像素的安全分析上限。")
     all_layers = list(archive.descendants())
+    board_objects = {}
     if len(all_layers) > MAX_LAYERS:
         raise ValueError("图层超过安全分析上限。")
     ids = Counter(l.layer_id for l in all_layers if l.layer_id >= 0)
@@ -166,6 +187,7 @@ def inspect(path: Path):
                 vectors = None
                 complete = False
             board_key=key if layer.kind=="artboard" else artboard
+            if layer.kind=="artboard":board_objects[key]=layer
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
                 "parent": prefix, "order": index, "depth": depth, "artboard": board_key, "bounds": list(display_bounds(layer)),
@@ -180,6 +202,16 @@ def inspect(path: Path):
                 walk(layer, fallback, depth + 1, board_key)
     walk(archive)
     composite = archive.topil()
+    artboard_crops={}
+    remaining=6*1024*1024
+    for key,board in board_objects.items():
+        if len(artboard_crops)>=8 or remaining<=0:break
+        crop=crop_saved_artboard(archive, board, composite)
+        if crop is None:continue
+        preview=preview_png(crop)
+        if preview and len(preview)<=remaining:
+            artboard_crops[key]={"key":key,"width":crop.width,"height":crop.height,"preview":preview,"source":"saved-composite"}
+            remaining-=len(preview)
     if composite is None:
         warnings.append("该 PSD 未保存合成预览，扩展不会重建可能不准确的 Photoshop 合成。")
     with path.open("rb") as stream:
@@ -190,6 +222,7 @@ def inspect(path: Path):
         "fileHash": full_hash, "compositeHash": image_hash(composite),
         "preview": preview_png(composite), "layers": layers, "warnings": warnings,
         "artboards": [{"key":l["key"],"name":l["name"],"bounds":l["bounds"]} for l in layers if l["kind"]=="artboard"],
+        "artboardCrops": artboard_crops,
     }
 
 
@@ -218,13 +251,17 @@ def inspect_artboard(path: Path, board_key: str):
     if board is None:raise ValueError("Artboard not found")
     x1,y1,x2,y2=board.bbox
     if (x2-x1)*(y2-y1)>MAX_PIXELS:raise ValueError("Artboard too large")
+    if board.visible:
+        crop=crop_saved_artboard(archive,board,archive.topil())
+        if crop is not None:
+            return {"key":board_key,"width":crop.width,"height":crop.height,"preview":preview_png(crop),"source":"saved-composite"}
     # In-memory only: display this board even if it was hidden, preserving child visibility.
     ancestor=board
     while ancestor is not None and ancestor is not archive:
         ancestor.visible=True
         ancestor=ancestor.parent
     image=board.composite(force=False,viewport=board.bbox)
-    return {"key":board_key,"width":x2-x1,"height":y2-y1,"preview":preview_png(image)}
+    return {"key":board_key,"width":x2-x1,"height":y2-y1,"preview":preview_png(image),"source":"rendered"}
 
 
 if __name__ == "__main__":
