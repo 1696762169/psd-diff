@@ -132,7 +132,7 @@ def inspect(path: Path):
             bounds=tuple(layer.bbox)
         bounds_cache[key]=bounds
         return bounds
-    def walk(group, prefix="", depth=0):
+    def walk(group, prefix="", depth=0, artboard=None):
         siblings = Counter()
         entries = []
         for index, layer in enumerate(group):
@@ -165,9 +165,10 @@ def inspect(path: Path):
                 tags = None
                 vectors = None
                 complete = False
+            board_key=key if layer.kind=="artboard" else artboard
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
-                "parent": prefix, "order": index, "depth": depth, "bounds": list(display_bounds(layer)),
+                "parent": prefix, "order": index, "depth": depth, "artboard": board_key, "bounds": list(display_bounds(layer)),
                 "visible": bool(layer.visible), "opacity": int(layer.opacity),
                 "fillOpacity": int(getattr(layer, "fill_opacity", 255)),
                 "blend": getattr(layer.blend_mode, "name", str(layer.blend_mode)),
@@ -176,7 +177,7 @@ def inspect(path: Path):
                 "complete": complete,
             })
             if layer.is_group():
-                walk(layer, fallback, depth + 1)
+                walk(layer, fallback, depth + 1, board_key)
     walk(archive)
     composite = archive.topil()
     if composite is None:
@@ -188,11 +189,47 @@ def inspect(path: Path):
         "mode": getattr(archive.color_mode, "name", str(archive.color_mode)),
         "fileHash": full_hash, "compositeHash": image_hash(composite),
         "preview": preview_png(composite), "layers": layers, "warnings": warnings,
+        "artboards": [{"key":l["key"],"name":l["name"],"bounds":l["bounds"]} for l in layers if l["kind"]=="artboard"],
     }
 
 
+def inspect_artboard(path: Path, board_key: str):
+    if path.stat().st_size > MAX_SOURCE_BYTES:
+        raise ValueError("PSD too large")
+    archive = PSDImage.open(path)
+    if archive.width * archive.height > MAX_PIXELS:
+        raise ValueError("PSD canvas too large")
+    all_layers=list(archive.descendants())
+    if len(all_layers)>MAX_LAYERS:raise ValueError("Too many layers")
+    ids=Counter(l.layer_id for l in all_layers if l.layer_id>=0)
+    def find(group,prefix=""):
+        siblings=Counter()
+        for layer in group:
+            siblings[layer.name]+=1
+            label=f"{prefix}/{layer.name}" if prefix else layer.name
+            fallback=f"{label}#{siblings[layer.name]}"
+            key=f"id:{layer.layer_id}" if layer.layer_id>=0 and ids[layer.layer_id]==1 else f"path:{fallback}"
+            if key==board_key and layer.kind=="artboard":return layer
+            if layer.is_group():
+                found=find(layer,fallback)
+                if found is not None:return found
+        return None
+    board=find(archive)
+    if board is None:raise ValueError("Artboard not found")
+    x1,y1,x2,y2=board.bbox
+    if (x2-x1)*(y2-y1)>MAX_PIXELS:raise ValueError("Artboard too large")
+    # In-memory only: display this board even if it was hidden, preserving child visibility.
+    ancestor=board
+    while ancestor is not None and ancestor is not archive:
+        ancestor.visible=True
+        ancestor=ancestor.parent
+    image=board.composite(force=False,viewport=board.bbox)
+    return {"key":board_key,"width":x2-x1,"height":y2-y1,"preview":preview_png(image)}
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Usage: inspect_psd.py <PSD/PSB>")
+    if len(sys.argv) not in (2,4):
+        sys.exit("Usage: inspect_psd.py <PSD/PSB> [--artboard <key>]")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(json.dumps(inspect(Path(sys.argv[1])), ensure_ascii=False, separators=(",", ":")))
+    result=inspect_artboard(Path(sys.argv[1]),sys.argv[3]) if len(sys.argv)==4 and sys.argv[2]=="--artboard" else inspect(Path(sys.argv[1]))
+    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

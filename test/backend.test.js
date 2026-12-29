@@ -56,3 +56,14 @@ test("UI resources visibility and pixel regression",async()=>{
     console.log(old.name,old.bounds,now.bounds);
   }
 });
+
+test("artboard previews render hidden boards on demand",async()=>{
+  let bytes;try{bytes=await fs.readFile(fixture("ui_resources-before"));}catch(e){if(e.code==="ENOENT")return;throw e;}
+  const model=await parseBytes(bytes,repo);
+  assert.deepEqual(model.artboards.map(b=>b.name),["Main","Big"]);
+  const board=model.artboards.find(b=>b.name==="Big");
+  const preview=await parseBytes(bytes,repo,undefined,undefined,board.key);
+  assert.equal(preview.width,2520);assert.equal(preview.height,1440);
+  assert.ok(preview.preview.startsWith("data:image/png;base64,"));
+  assert.ok(model.layers.some(l=>l.name==="standard"&&l.artboard===board.key));
+});

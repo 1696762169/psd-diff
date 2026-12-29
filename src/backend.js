@@ -14,7 +14,7 @@ function executable(extensionPath, setting) {
   throw new Error("请在 psdDiff.pythonPath 指定已安装 psd-tools 的 Python，或在扩展项目中运行 uv sync。");
 }
 function cancelError(){return Object.assign(new Error("已取消"),{code:"PSD_CANCELLED"});}
-async function parseBytes(bytes, extensionPath, pythonPath, token) {
+async function parseBytes(bytes, extensionPath, pythonPath, token, artboard) {
   if(token?.isCancellationRequested)throw cancelError();
   if (bytes.byteLength > MAX_INPUT) throw new Error("PSD 超过 256 MiB 的分析上限。");
   const temp = await fsp.mkdtemp(path.join(os.tmpdir(), "vscode-psd-diff-"));
@@ -23,7 +23,7 @@ async function parseBytes(bytes, extensionPath, pythonPath, token) {
     await fsp.writeFile(input, bytes, {flag:"wx"});
     if(token?.isCancellationRequested)throw cancelError();
     return await new Promise((resolve,reject)=>{
-      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),input], {
+      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),input,...(artboard?["--artboard",artboard]:[])], {
         windowsHide:true, shell:false, stdio:["ignore","pipe","pipe"], env:{...process.env,PYTHONIOENCODING:"utf-8"}
       });
       let settled=false,total=0,stopReason,killDone=Promise.resolve(),timer,cancel; const chunks=[],errors=[];

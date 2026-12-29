@@ -82,6 +82,23 @@ async function run(){
     assert.equal(cancelled,2);
     result.lifecycle={maxConcurrent:peak,cancelledOnNewSave:true,cancelledOnClose:true};
     provider.model=originalModel;
+    const boardUri=vscode.Uri.file(path.join(root,"boards.psd"));
+    await vscode.commands.executeCommand("git.openChange",boardUri);
+    const boardDocs=await waitFor(()=>{
+      const entries=[...provider.docs.values()].filter(d=>d.uri.path.endsWith("/boards.psd")&&d.model?.artboards?.length);
+      return entries.length===2?entries:null;
+    },25000);
+    await waitFor(()=>boardDocs.every(d=>provider.panels.get(d.uri.toString())?.size),15000);
+    const boardPanels=boardDocs.map(d=>[...provider.panels.get(d.uri.toString())][0]);
+    await waitFor(()=>boardPanels.every(p=>p.psdPeers?.length===2));
+    const big=boardDocs[0].model.artboards.find(b=>b.name==="Big").key;
+    provider.setArtboard(boardPanels[0],big);
+    assert.ok(boardPanels.every(p=>p.psdBoard===big));
+    await waitFor(()=>boardDocs.every(d=>d.artboardCache.get(big)?.preview),40000);
+    assert.ok(boardPanels.every(p=>p.webview.html.includes('aria-pressed="true">Big')&&!p.webview.html.includes('>start_btn<')));
+    provider.setArtboard(boardPanels[1],"");
+    assert.ok(boardPanels.every(p=>p.psdBoard===""));
+    result.artboard={sync:true,preview:true,filter:true};
     result.ok=true;
   }catch(e){result.ok=false;result.error=String(e.stack||e);}
   finally{await fs.writeFile(path.join(root,"integration-result.json"),JSON.stringify(result,null,2));}

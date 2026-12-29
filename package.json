@@ -2,7 +2,7 @@
   "name": "psd-diff",
   "displayName": "PSD Diff",
   "description": "Read-only Photoshop PSD and PSB preview and layer differences in VS Code",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "publisher": "szmsz",
   "private": true,
   "engines": {

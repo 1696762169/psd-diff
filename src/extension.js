@@ -18,11 +18,11 @@ function contentPage(body,interactive=false) {
   'h2,h3{font-weight:500}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere}' +
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
   '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
-  '.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
-  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
+  '.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px}.artboard-buttons button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
+  '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); document.querySelectorAll("[data-board]").forEach(button=>button.addEventListener("click",()=>vscode.postMessage({type:"artboard",value:button.dataset.board}))); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
 }
 function preview(doc) {
-  const img = doc.preview && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(doc.preview) ? '<img alt="PSD 合成图" src="'+doc.preview+'">' : '<span>未保存合成预览</span>';
+  const img = doc.preview && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(doc.preview) ? '<img alt="PSD 合成图" src="'+doc.preview+'">' : '<span>'+esc(doc.previewStatus||"未保存合成预览")+'</span>';
   return '<div class="preview">'+img+'</div><div class="details">'+esc(doc.width)+' × '+esc(doc.height)+' · '+esc(doc.depth)+' bit · '+esc(doc.mode)+' · '+doc.layers.length+' 个图层</div>';
 }
 function warnings(doc) {return doc.warnings.map(w=>'<div class="warn">'+esc(w)+'</div>').join("");}
@@ -52,8 +52,22 @@ function layerTable(doc,result,showAll=false) {
   }).join("");
   return '<section class="layer-filter"><div class="layer-header"><h3>图层</h3>'+control+'</div>'+summary+'<table><thead><tr><th>图层</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+rows+'</tbody></table>'+(result&&!doc.layers.some(l=>changes.has(l.key))?'<div class="empty-change">本侧没有变更图层。</div>':"")+'</section>';
 }
-function renderSingle(doc,result,showAll=false) {
-  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(doc.model)+warnings(doc.model)+layerTable(doc.model,result,showAll),true);
+
+function artboardButtons(boards,selected){
+  if(!boards.length)return "";
+  return '<section class="artboard-bar"><h3>画板</h3><div class="artboard-buttons">'+[ {key:"",name:"全部"},...boards].map(b=>'<button type="button" title="'+esc(b.name)+'" data-board="'+esc(b.key)+'" aria-pressed="'+String(b.key===selected)+'">'+esc(b.name)+'</button>').join("")+'</div></section>';
+}
+function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artboards||[]) {
+  let model=doc.model, scoped=result;
+  if(selected){
+    const board=(model.artboards||[]).find(b=>b.key===selected);
+    const cached=doc.artboardCache?.get(selected);
+    const layers=model.layers.filter(l=>l.artboard===selected);
+    const b=board?.bounds||[0,0,0,0];
+    model={...model,layers,width:b[2]-b[0],height:b[3]-b[1],preview:cached?.preview||null,previewStatus:!board?"此版本没有该画板":cached?.error||"正在生成画板预览…"};
+    if(result)scoped={...result,rows:result.rows.filter(r=>r.artboardBefore===selected||r.artboardAfter===selected)};
+  }
+  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(model)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll),true);
 }
 function renderPair(before,after) {
   const result=compare(before,after);
@@ -78,10 +92,11 @@ class Provider {
     try {model=await this.model(uri,token,true);}
     catch(e){error=String(e.message||e);}
     const key=uri.toString();
-    const doc={uri,title,model,error,dispose:()=>{
+    const doc={uri,title,model,error,artboardCache:new Map(),dispose:()=>{
       doc.disposed=true;
       clearTimeout(doc.refreshTimer);
       doc.refreshSource?.cancel();
+      doc.artboardSource?.cancel();
       doc.watcher?.dispose();
       this.docs.delete(key);
       this.panels.delete(key);
@@ -104,6 +119,7 @@ class Provider {
     doc.refreshRevision=revision;
     clearTimeout(doc.refreshTimer);
     doc.refreshSource?.cancel();
+    doc.artboardSource?.cancel();
     doc.refreshTimer=setTimeout(()=>{
       // Serial queue: await cancellation and process cleanup before starting the replacement.
       const pending=doc.refreshTask||Promise.resolve();
@@ -126,8 +142,8 @@ class Provider {
       try{
         const model=await this.model(doc.uri,token,false);
         if(!valid())return;
-        doc.model=model;doc.error=undefined;
-        for(const panel of this.panels.get(doc.uri.toString())||[]){panel.psdSignature=undefined;panel.webview.html=renderSingle(doc);}
+        doc.model=model;doc.error=undefined;doc.artboardCache.clear();
+        for(const panel of this.panels.get(doc.uri.toString())||[]){panel.psdSignature=undefined;this.paint(doc,panel);}
         this.updateVisibleDiff();
         this.log.appendLine(JSON.stringify({event:"refresh",file:path.basename(doc.uri.fsPath),layers:model.layers.length}));
         return;
@@ -147,13 +163,56 @@ class Provider {
     const views=this.panels.get(key)||new Set();
     views.add(panel);this.panels.set(key,views);
     panel.webview.options={enableScripts:true,localResourceRoots:[]};
-    panel.psdShowAll=false;
-    panel.webview.onDidReceiveMessage(message=>this.setShowAll(panel,message));
-    panel.webview.html=doc.error?contentPage('<p class="error">'+esc(doc.error)+'</p>'):renderSingle(doc);
+    panel.psdShowAll=false;panel.psdBoard="";panel.psdDoc=doc;
+    panel.webview.onDidReceiveMessage(message=>{
+      if(message?.type==="artboard")this.setArtboard(panel,message.value);
+      else this.setShowAll(panel,message);
+    });
+    this.paint(doc,panel);
     this.log.appendLine(JSON.stringify({event:"preview",scheme:doc.uri.scheme,file:path.posix.basename(doc.uri.path)}));
     panel.onDidDispose(()=>{for(const peer of panel.psdPeers||[])if(peer!==panel)peer.psdPeers=undefined;panel.psdPeers=undefined;views.delete(panel);if(!views.size)this.panels.delete(key);});
     panel.onDidChangeViewState(()=>this.updateVisibleDiff());
     this.updateVisibleDiff();
+  }
+
+  paint(doc,panel){
+    if(doc.error){panel.webview.html=contentPage('<p class="error">'+esc(doc.error)+'</p>');return;}
+    const boards=panel.psdBoardChoices||doc.model.artboards||[];
+    if(panel.psdBoard&&!boards.some(b=>b.key===panel.psdBoard))panel.psdBoard="";
+    panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards);
+    if(panel.psdBoard)this.ensureArtboard(doc,panel.psdBoard);
+  }
+  setArtboard(panel,key){
+    if(typeof key!=="string"||(key&&!(panel.psdBoardChoices||panel.psdDoc.model.artboards||[]).some(b=>b.key===key)))return;
+    for(const peer of panel.psdPeers||[panel]){
+      peer.psdBoard=key;
+      peer.psdBoardChangedAt=Date.now();
+      if(peer.psdDoc.artboardPending!==key)peer.psdDoc.artboardSource?.cancel();
+      this.paint(peer.psdDoc,peer);
+    }
+  }
+  ensureArtboard(doc,key){
+    if(doc.disposed||doc.artboardCache.has(key)||doc.artboardPending===key||!(doc.model.artboards||[]).some(b=>b.key===key))return;
+    doc.artboardSource?.cancel();
+    const source=new vscode.CancellationTokenSource();
+    doc.artboardSource=source;doc.artboardPending=key;
+    const model=doc.model;
+    const pending=doc.refreshTask||Promise.resolve();
+    doc.refreshTask=pending.catch(()=>{}).then(async()=>{
+      if(doc.disposed||source.token.isCancellationRequested||doc.model!==model)return;
+      try{
+        const bytes=await vscode.workspace.fs.readFile(doc.uri);
+        const setting=vscode.workspace.getConfiguration("psdDiff",doc.uri).get("pythonPath");
+        const preview=await parseBytes(bytes,this.context.extensionPath,setting,source.token,key);
+        if(!doc.disposed&&!source.token.isCancellationRequested&&doc.model===model)doc.artboardCache.set(key,preview);
+      }catch(e){if(!source.token.isCancellationRequested&&doc.model===model)doc.artboardCache.set(key,{error:"无法渲染画板："+String(e.message||e)});}
+    }).finally(()=>{
+      if(doc.artboardSource===source){
+        doc.artboardSource=undefined;doc.artboardPending=undefined;
+        if(!doc.disposed&&!source.token.isCancellationRequested)for(const p of this.panels.get(doc.uri.toString())||[])if(p.psdBoard===key)this.paint(doc,p);
+      }
+      source.dispose();
+    });
   }
   setShowAll(panel,message){
     if(message?.type!=="showAll"||typeof message.value!=="boolean")return;
@@ -168,16 +227,18 @@ class Provider {
       if(!a?.model||!b?.model||a.error||b.error)return;
       const result=compare(a.model,b.model);
       const signature=a.model.fileHash+":"+b.model.fileHash;
+      const boards=[...new Map([...(a.model.artboards||[]),...(b.model.artboards||[])].map(x=>[x.key,x])).values()];
       const peers=[...(this.panels.get(a.uri.toString())||[]),...(this.panels.get(b.uri.toString())||[])].filter(p=>p.visible);
       if(peers.length===2){
         const latest=peers.reduce((x,y)=>(y.psdShowAllChangedAt||0)>(x.psdShowAllChangedAt||0)?y:x);
-        for(const peer of peers){peer.psdPeers=peers;peer.psdShowAll=!!latest.psdShowAll;peer.psdShowAllChangedAt=latest.psdShowAllChangedAt||0;}
+        const latestBoard=peers.reduce((x,y)=>(y.psdBoardChangedAt||0)>(x.psdBoardChangedAt||0)?y:x);
+        for(const peer of peers){peer.psdPeers=peers;peer.psdShowAll=!!latest.psdShowAll;peer.psdShowAllChangedAt=latest.psdShowAllChangedAt||0;peer.psdBoard=latestBoard.psdBoard||"";peer.psdBoardChangedAt=latestBoard.psdBoardChangedAt||0;}
       }
       for(const d of [a,b]){
         for(const panel of this.panels.get(d.uri.toString())||[]){
           if(panel.psdSignature===signature)continue;
-          panel.psdSignature=signature;
-          panel.webview.html=renderSingle(d,result,panel.psdShowAll);
+          panel.psdSignature=signature;panel.psdResult=result;panel.psdBoardChoices=boards;
+          this.paint(d,panel);
         }
       }
     };

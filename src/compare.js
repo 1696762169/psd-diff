@@ -32,7 +32,7 @@ function compare(before, after) {
   const rows = [];
   for (const layer of after.layers) {
     const old = oldMap.get(layer.key);
-    if (!old) rows.push({status:"added", key:layer.key, path:layer.path, fields:[]});
+    if (!old) rows.push({status:"added", key:layer.key, artboardAfter:layer.artboard, path:layer.path, fields:[]});
     else {
       const tolerance=0.001+(Math.max(before.width,before.height)+Math.max(after.width,after.height))/16777216;
       const keys = Object.keys(FIELDS).filter(k => {
@@ -42,10 +42,10 @@ function compare(before, after) {
         return !checkField(old[k],layer[k]);
       });
       const fields=keys.map(k=>FIELDS[k]);
-      if (fields.length) rows.push({status:"modified", key:layer.key, visual:keys.includes("pixelHash")||keys.includes("maskHash")||keys.includes("vectorMask"), path:layer.path, beforePath:old.path, fields});
+      if (fields.length) rows.push({status:"modified", key:layer.key, artboardBefore:old.artboard, artboardAfter:layer.artboard, visual:keys.includes("pixelHash")||keys.includes("maskHash")||keys.includes("vectorMask"), path:layer.path, beforePath:old.path, fields});
     }
   }
-  for (const layer of before.layers) if (!newMap.has(layer.key)) rows.push({status:"removed", key:layer.key, path:layer.path, fields:[]});
+  for (const layer of before.layers) if (!newMap.has(layer.key)) rows.push({status:"removed", key:layer.key, artboardBefore:layer.artboard, path:layer.path, fields:[]});
   const documentFields = ["width","height","depth","mode"].filter(k=>!checkField(before[k],after[k]));
   const compositeChanged = before.compositeHash && after.compositeHash ? before.compositeHash !== after.compositeHash : null;
   const exact = before.fileHash === after.fileHash;
