@@ -1,0 +1,7 @@
+.venv/**
+node_modules/**
+test/**
+**/__pycache__/**
+*.pyc
+.vscode-test/**
+.git/**

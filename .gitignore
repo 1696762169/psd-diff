@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+*.vsix
+.vscode-test/
+coverage/
+
+# Local user-provided art fixtures; never publish or commit.
+test/fixtures/local/

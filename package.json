@@ -1,0 +1,74 @@
+{
+  "name": "psd-diff",
+  "displayName": "PSD Diff",
+  "description": "Read-only Photoshop PSD and PSB preview and layer differences in VS Code",
+  "version": "0.1.3",
+  "publisher": "szmsz",
+  "private": true,
+  "engines": {
+    "vscode": "^1.151.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onCustomEditor:psdDiff.viewer",
+    "onCommand:psdDiff.compareChanges"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "psdDiff.viewer",
+        "displayName": "PSD Diff",
+        "selector": [
+          {
+            "filenamePattern": "*.psd"
+          },
+          {
+            "filenamePattern": "*.psb"
+          }
+        ],
+        "priority": {
+          "mergeEditor": "never",
+          "diffEditor": "default",
+          "textEditor": "default"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "psdDiff.compareChanges",
+        "title": "PSD Diff: Compare Git Changes"
+      }
+    ],
+    "menus": {
+      "scm/resourceState/context": [
+        {
+          "command": "psdDiff.compareChanges",
+          "when": "resourceExtname == .psd || resourceExtname == .psb",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "PSD Diff",
+      "properties": {
+        "psdDiff.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Python executable with psd-tools installed. Defaults to the extension's local .venv."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/extension.js"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.150.0"
+  },
+  "icon": "assets/icon.png"
+}

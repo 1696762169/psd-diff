@@ -1,0 +1,10 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {compare}=require("../src/compare");
+const layer=(key, props={})=>({key,path:key,parent:"",order:0,kind:"pixel",bounds:[0,0,4,4],visible:true,opacity:255,fillOpacity:255,blend:"NORMAL",clipping:false,pixelHash:"pixelA",maskHash:"maskA",tags:{},complete:true,...props});
+const doc=(layers,props={})=>({width:4,height:4,depth:8,mode:"RGB",fileHash:"A",compositeHash:"A",warnings:[],layers,...props});
+test("identical files",()=>{const a=doc([layer("1")]);const r=compare(a,a);assert.equal(r.exact,true);assert.equal(r.rows.length,0);});
+test("metadata-only changes",()=>{const a=doc([layer("1")]);const r=compare(a,{...a,fileHash:"B"});assert.equal(r.exact,false);assert.equal(r.compositeChanged,false);assert.equal(r.rows.length,0);});
+test("pixels / masks / add / remove",()=>{const a=doc([layer("1"),layer("2")]);const b=doc([layer("1",{pixelHash:"pixelB",maskHash:"maskB"}),layer("3")],{fileHash:"B",compositeHash:"B"});const r=compare(a,b);assert.equal(r.compositeChanged,true);assert.deepEqual(r.rows.map(x=>x.status),["modified","added","removed"]);assert.equal(r.rows[0].fields.length,2);});
+test("incomplete parsing",()=>{const a=doc([layer("1")]);const r=compare(a,doc([layer("1",{complete:false})],{warnings:["warning"]}));assert.equal(r.complete,false);});

@@ -1,0 +1,23 @@
+# PSD Diff
+
+VS Code 的只读 PSD / PSB 差异查看器。点击源代码管理中的 PSD 变更，左右分别展示 Git 版本与当前版本的合成预览和图层信息。右键 PSD，选择 PSD Diff: Compare Git Changes，查看集中式图层差异报告。
+
+## 安装与使用
+
+1. 在本项目中运行 uv sync，创建包含 psd-tools 的 Python 环境。
+2. 在 VS Code 的扩展视图菜单选择从 VSIX 安装，选择 psd-diff.vsix。
+3. 在用户设置中填写 PSD Diff: Python Path，指向本项目 .venv 中的 Python（Windows：.venv/Scripts/python.exe）。
+4. 若 PSD 默认没有使用扩展，在用户 settings.json 加入 workbench.diffEditorAssociations，将 *.psd 和 *.psb 关联 psdDiff.viewer。
+5. 在 Git 仓库源代码管理中点击有变更的 PSD。
+
+在 Photoshop 等外部编辑器保存 PSD 后，打开的工作区预览自动刷新。Git 旧版保持原样。每个已打开文件的刷新任务串行执行，新保存会取消前一次解析，关闭预览会释放监听和取消正在执行的解析。
+
+只读操作：不会保存、编辑、提交或覆盖原 PSD。合成预览使用 PSD 中已保存的合成图，不保证重建 Photoshop 的全部效果。像素与图层信息相同不代表全部二进制元数据相同；无法解析的字段会明确提示。最大输入 256 MiB，合成预览最大 1800 像素。该版本已在 VS Code 1.151.1 验证入口。
+
+## 开发与测试
+
+- uv sync 安装 Python 依赖
+- npm install 安装开发类型
+- npm test 运行单元测试和本地 PSD 样本测试（样本未入库）
+- python test/run_integration.py 启动隔离的 VS Code 测试实例，运行 Git 变更入口集成测试（Windows）
+- python tools/package_vsix.py 生成本地安装包
