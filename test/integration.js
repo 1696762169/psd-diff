@@ -41,6 +41,8 @@ async function run(){
     assert.equal(oldPanel.psdHighlight,true);
     await waitFor(()=>[workPanel,oldPanel].every(p=>p.webview.html.includes('class="pixel-highlight"')),30000);
     result.pixelHighlight={both:true,sync:true};
+    assert.ok([workPanel,oldPanel].every(p=>/class="details"><span class="preview-dimensions">[^<]*<\/span><span class="highlight-note">/.test(p.webview.html)));
+    result.pixelHighlight.inlineLegend=true;
     provider.setHighlight(oldPanel,false);
     assert.ok([workPanel,oldPanel].every(p=>!p.psdHighlight&&!p.webview.html.includes('class="pixel-highlight"')));
     provider.setHighlight(oldPanel,true);
