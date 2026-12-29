@@ -52,6 +52,8 @@ async function run(){
     await waitFor(()=>initialDocs.every(d=>d.layerCache.get(changed)?.preview),25000);
     provider.setLayer(workPanel,changed);assert.equal(oldPanel.psdLayer,changed);
     assert.ok([workPanel,oldPanel].every(p=>p.webview.html.includes('class="solo-header"')));
+    assert.ok([workPanel,oldPanel].every(p=>/class="layer-summary"><span class="layer-count">[^<]*<\/span><span class="solo-header">/.test(p.webview.html)));
+    result.soloInline=true;
     await waitFor(()=>workPanel.psdHighlightPair?.cache.has(provider.highlightScope(workPanel).cacheKey),30000);
     assert.ok(!workPanel.psdHighlightPair.cache.get(provider.highlightScope(workPanel).cacheKey).error);
     result.pixelHighlight.solo=true;
