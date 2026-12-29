@@ -64,7 +64,7 @@ function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artb
     const cached=doc.artboardCache?.get(selected);
     const layers=model.layers.filter(l=>l.artboard===selected);
     const b=board?.bounds||[0,0,0,0];
-    model={...model,layers,width:b[2]-b[0],height:b[3]-b[1],preview:cached?.preview||null,previewStatus:!board?"此版本没有该画板":cached?.error||"正在生成画板预览…"};
+    model={...model,layers,width:b[2]-b[0],height:b[3]-b[1],preview:cached?.preview||null,previewStatus:!board?"此版本没有该画板":cached?.error||"正在渲染画板预览…"};
     if(result)scoped={...result,rows:result.rows.filter(r=>r.artboardBefore===selected||r.artboardAfter===selected)};
   }
   return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(model)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll),true);
