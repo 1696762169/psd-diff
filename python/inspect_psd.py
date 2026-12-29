@@ -217,7 +217,7 @@ def inspect_metadata(archive, layers, objects, warnings):
     return result
 
 
-def inspect(path: Path):
+def inspect(path: Path, with_previews=True):
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ValueError("文件超过 256 MiB 的安全分析上限。")
     archive = PSDImage.open(path)
@@ -299,7 +299,7 @@ def inspect(path: Path):
     composite = archive.topil()
     artboard_crops={}
     remaining=6*1024*1024
-    for key,board in board_objects.items():
+    for key,board in (board_objects.items() if with_previews else []):
         if len(artboard_crops)>=8 or remaining<=0:break
         crop=crop_saved_artboard(archive, board, composite)
         if crop is None:continue
@@ -315,7 +315,7 @@ def inspect(path: Path):
         "width": archive.width, "height": archive.height, "depth": archive.depth,
         "mode": getattr(archive.color_mode, "name", str(archive.color_mode)),
         "fileHash": full_hash, "compositeHash": image_hash(composite),
-        "preview": preview_png(composite), "layers": layers, "warnings": warnings,
+        "preview": preview_png(composite) if with_previews else None, "layers": layers, "warnings": warnings,
         "artboards": [{"key":l["key"],"name":l["name"],"bounds":l["bounds"]} for l in layers if l["kind"]=="artboard"],
         "artboardCrops": artboard_crops,
         "metadata": inspect_metadata(archive,layers,layer_objects,warnings),
@@ -407,12 +407,14 @@ def inspect_layer_previews(path: Path, keys):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2,4):
-        sys.exit("Usage: inspect_psd.py <PSD/PSB> [--artboard <key> | --layers <json>]")
+    if len(sys.argv) not in (2,3,4):
+        sys.exit("Usage: inspect_psd.py <PSD/PSB> [--summary | --artboard <key> | --layers <json>]")
     sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv)==4 and sys.argv[2]=="--layers":
         result=inspect_layer_previews(Path(sys.argv[1]),json.loads(sys.argv[3]))
     elif len(sys.argv)==4 and sys.argv[2]=="--artboard":
         result=inspect_artboard(Path(sys.argv[1]),sys.argv[3])
-    else:result=inspect(Path(sys.argv[1]))
+    elif len(sys.argv)==3 and sys.argv[2]=="--summary":result=inspect(Path(sys.argv[1]),with_previews=False)
+    elif len(sys.argv)==2:result=inspect(Path(sys.argv[1]))
+    else:sys.exit("Invalid arguments")
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

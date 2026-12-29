@@ -29,3 +29,7 @@ VS Code 的只读 PSD / PSB 差异查看器。点击源代码管理中的 PSD �
 - npm test 运行单元测试和本地 PSD 样本测试（样本未入库）
 - python test/run_integration.py 启动隔离的 VS Code 测试实例，运行 Git 变更入口集成测试（Windows）
 - python tools/package_vsix.py 生成本地安装包
+
+## Agent CLI 与独立 Skill
+
+在任意 Git 仓库中分析 PSD：node src/cli.js --repo <仓库> --file <PSD路径> --json。默认 HEAD 与工作区比较，支持 --base、--target、--old-file、--before 与 --after。按需 --render-layer 或 --render-artboard 并指定 --output-dir 导出图像。python tools/package_skill.py 生成 dist/psd-diff-skill.zip；可额外传入绝对的 psd-diff skill 目录安装自包含脚本。Skill 内使用其自己的 scripts/.venv，直接调用 CLI，无需引用插件仓库。

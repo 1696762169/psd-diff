@@ -8,3 +8,5 @@ coverage/
 
 # Local user-provided art fixtures; never publish or commit.
 test/fixtures/local/
+
+/dist/

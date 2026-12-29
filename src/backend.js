@@ -23,7 +23,7 @@ async function parseBytes(bytes, extensionPath, pythonPath, token, artboard) {
     await fsp.writeFile(input, bytes, {flag:"wx"});
     if(token?.isCancellationRequested)throw cancelError();
     return await new Promise((resolve,reject)=>{
-      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),input,...(Array.isArray(artboard)?["--layers",JSON.stringify(artboard)]:artboard?["--artboard",artboard]:[])], {
+      const child = spawn(executable(extensionPath,pythonPath), ["-I","-B",path.join(extensionPath,"python","inspect_psd.py"),input,...(artboard?.summary?["--summary"]:Array.isArray(artboard)?["--layers",JSON.stringify(artboard)]:artboard?["--artboard",artboard]:[])], {
         windowsHide:true, shell:false, stdio:["ignore","pipe","pipe"], env:{...process.env,PYTHONIOENCODING:"utf-8"}
       });
       let settled=false,total=0,stopReason,killDone=Promise.resolve(),timer,cancel; const chunks=[],errors=[];
