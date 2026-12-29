@@ -116,6 +116,22 @@ def inspect(path: Path):
     ids = Counter(l.layer_id for l in all_layers if l.layer_id >= 0)
     layers = []
     warnings = []
+    bounds_cache = {}
+    def display_bounds(layer):
+        key=id(layer)
+        if key in bounds_cache:
+            return bounds_cache[key]
+        if layer.kind == "group":
+            # The library's group bbox excludes invisible descendants; a size displayed
+            # in a diff must not change simply because the group is shown or hidden.
+            boxes = [display_bounds(child) for child in layer]
+            boxes = [b for b in boxes if b[2] > b[0] and b[3] > b[1]]
+            bounds = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                      max(b[2] for b in boxes), max(b[3] for b in boxes)) if boxes else (0, 0, 0, 0)
+        else:
+            bounds=tuple(layer.bbox)
+        bounds_cache[key]=bounds
+        return bounds
     def walk(group, prefix="", depth=0):
         siblings = Counter()
         entries = []
@@ -151,7 +167,7 @@ def inspect(path: Path):
                 complete = False
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
-                "parent": prefix, "order": index, "depth": depth, "bounds": list(layer.bbox),
+                "parent": prefix, "order": index, "depth": depth, "bounds": list(display_bounds(layer)),
                 "visible": bool(layer.visible), "opacity": int(layer.opacity),
                 "fillOpacity": int(getattr(layer, "fill_opacity", 255)),
                 "blend": getattr(layer.blend_mode, "name", str(layer.blend_mode)),

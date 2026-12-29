@@ -49,4 +49,10 @@ test("UI resources visibility and pixel regression",async()=>{
   assert.equal(r.rows.some(x=>x.key==="id:183"&&x.fields.length===1),oldBig.visible!==newBig.visible);
   assert.ok(r.rows.some(x=>x.key==="id:3"&&x.fields.length===1));
   assert.ok(r.rows.some(x=>x.visual&&x.path.endsWith("/start_btn")),"real paint change must remain");
+  for(const key of ["id:31","id:3","id:220","id:41","id:17","id:193"]){
+    const old=a.layers.find(l=>l.key===key),now=b.layers.find(l=>l.key===key);
+    assert.ok(old.bounds[2]>old.bounds[0] && now.bounds[2]>now.bounds[0],"hidden group should have a nonzero content boundary");
+    assert.deepEqual(old.bounds,now.bounds,"unchanged group geometry should stay stable: "+key);
+    console.log(old.name,old.bounds,now.bounds);
+  }
 });
