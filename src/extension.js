@@ -18,7 +18,7 @@ function contentPage(body,interactive=false) {
   'h2,h3{font-weight:500}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--vscode-panel-border);overflow-wrap:anywhere}' +
   'thead{color:var(--vscode-descriptionForeground)}.added{background:var(--vscode-diffEditor-insertedLineBackground);color:var(--vscode-gitDecoration-addedResourceForeground)}.removed{background:var(--vscode-diffEditor-removedLineBackground);color:var(--vscode-gitDecoration-deletedResourceForeground)}.modified{color:var(--vscode-gitDecoration-modifiedResourceForeground)}.muted{color:var(--vscode-descriptionForeground)}.notice{padding:10px;border:1px solid var(--vscode-panel-border);margin:12px 0}.error{color:var(--vscode-errorForeground)}' +
   '.layer-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}.layer-header h3{margin:0}.layer-header label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.layer-filter:not(:has(.show-all:checked)) tr.unchanged{display:none}.layer-filter:has(.show-all:checked) .empty-change{display:none}.layer-filter tr.added{background:rgba(58,151,89,.22)}.layer-filter tr.removed{background:rgba(203,70,70,.22)}.layer-filter tr.property{background:rgba(204,160,36,.23)}.layer-filter tr.visual{background:rgba(48,139,217,.25)}.layer-filter tr td{color:var(--vscode-foreground)}.kind-icon{display:inline-block;width:1.3em;text-align:center;margin-right:4px;color:var(--vscode-descriptionForeground)}.change-detail{display:block;font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}.layer-summary{font-size:12px;color:var(--vscode-descriptionForeground);margin:6px 0}.layer-filter .empty-change{padding:12px 4px;color:var(--vscode-descriptionForeground)}'+
-  '.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:flex;flex-wrap:wrap;gap:6px}.artboard-buttons button{min-width:85px;width:max-content;white-space:nowrap;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
+  '.metadata-bar{margin:10px 0 4px}.metadata-bar h3{margin:0 0 6px}.metadata-bar tr.modified{background:rgba(204,160,36,.23);color:var(--vscode-foreground)}.metadata-bar td{overflow-wrap:anywhere}.metadata-bar td:first-child{width:35%}.artboard-bar{margin:10px 0 4px}.artboard-bar h3{margin:0 0 6px}.artboard-buttons{display:flex;flex-wrap:wrap;gap:6px}.artboard-buttons button{min-width:85px;width:max-content;white-space:nowrap;padding:5px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);cursor:pointer;border-radius:3px}.artboard-buttons button[aria-pressed="true"]{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}.artboard-buttons button:hover{outline:1px solid var(--vscode-focusBorder)}.eye-toggle{position:relative;padding:3px;border-radius:3px;cursor:pointer;color:var(--vscode-descriptionForeground)}.eye-toggle:hover{background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-foreground)}.eye-toggle .show-all{position:absolute;opacity:0;width:1px;height:1px;margin:0}.eye-toggle:focus-within{outline:1px solid var(--vscode-focusBorder)}.eye-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.eye-toggle:has(.show-all:checked) .eye-slash{display:none}.eye-toggle:has(.show-all:checked){color:var(--vscode-foreground)}'+
   '</style></head><body>'+body+(interactive?'<script nonce="'+nonce+'">const vscode=acquireVsCodeApi(); const input=document.querySelector(".show-all"); document.querySelectorAll("[data-board]").forEach(button=>button.addEventListener("click",()=>vscode.postMessage({type:"artboard",value:button.dataset.board}))); if(input){const state=vscode.getState(); if(state&&typeof state.showAll==="boolean")input.checked=state.showAll; input.addEventListener("change",()=>{vscode.setState({showAll:input.checked});vscode.postMessage({type:"showAll",value:input.checked});});window.addEventListener("message",event=>{if(event.data?.type==="showAll"&&typeof event.data.value==="boolean"){input.checked=event.data.value;vscode.setState({showAll:input.checked});}});}</script>':"")+'</body></html>';
 }
 function preview(doc) {
@@ -53,11 +53,18 @@ function layerTable(doc,result,showAll=false) {
   return '<section class="layer-filter"><div class="layer-header"><h3>图层</h3>'+control+'</div>'+summary+'<table><thead><tr><th>图层</th><th>大小</th><th>透明度</th></tr></thead><tbody>'+rows+'</tbody></table>'+(result&&!doc.layers.some(l=>changes.has(l.key))?'<div class="empty-change">本侧没有变更图层。</div>':"")+'</section>';
 }
 
+function metadataTable(result,side){
+  if(!result?.metadata?.length)return "";
+  return '<section class="metadata-bar"><h3>元数据</h3><table><tbody>'+result.metadata.map(m=>{
+    const value=side==="before"?m.before:m.after;
+    return '<tr class="'+m.status+'"><td>'+esc(m.label)+'</td><td>'+esc(value??"—")+'</td></tr>';
+  }).join("")+'</tbody></table></section>';
+}
 function artboardButtons(boards,selected){
   if(!boards.length)return "";
   return '<section class="artboard-bar"><h3>画板</h3><div class="artboard-buttons">'+[ {key:"",name:"全部"},...boards].map(b=>'<button type="button" title="'+esc(b.name)+'" data-board="'+esc(b.key)+'" aria-pressed="'+String(b.key===selected)+'">'+esc(b.name)+'</button>').join("")+'</div></section>';
 }
-function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artboards||[]) {
+function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artboards||[],side="after") {
   let model=doc.model, scoped=result;
   if(selected){
     const board=(model.artboards||[]).find(b=>b.key===selected);
@@ -67,7 +74,7 @@ function renderSingle(doc,result,showAll=false,selected="",boards=doc.model.artb
     model={...model,layers,width:b[2]-b[0],height:b[3]-b[1],preview:cached?.preview||null,previewStatus:!board?"此版本没有该画板":cached?.error||"正在渲染画板预览…"};
     if(result)scoped={...result,rows:result.rows.filter(r=>r.artboardBefore===selected||r.artboardAfter===selected)};
   }
-  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(model)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll),true);
+  return contentPage('<h2>'+esc(doc.title)+'</h2>'+preview(model)+metadataTable(result,side)+artboardButtons(boards,selected)+warnings(model)+layerTable(model,scoped,showAll),true);
 }
 function renderPair(before,after) {
   const result=compare(before,after);
@@ -179,7 +186,7 @@ class Provider {
     if(doc.error){panel.webview.html=contentPage('<p class="error">'+esc(doc.error)+'</p>');return;}
     const boards=panel.psdBoardChoices||doc.model.artboards||[];
     if(panel.psdBoard&&!boards.some(b=>b.key===panel.psdBoard))panel.psdBoard="";
-    panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards);
+    panel.webview.html=renderSingle(doc,panel.psdResult,panel.psdShowAll,panel.psdBoard,boards,panel.psdSide);
     if(panel.psdBoard)this.ensureArtboard(doc,panel.psdBoard);
   }
   setArtboard(panel,key){
@@ -237,7 +244,7 @@ class Provider {
       for(const d of [a,b]){
         for(const panel of this.panels.get(d.uri.toString())||[]){
           if(panel.psdSignature===signature)continue;
-          panel.psdSignature=signature;panel.psdResult=result;panel.psdBoardChoices=boards;
+          panel.psdSignature=signature;panel.psdResult=result;panel.psdBoardChoices=boards;panel.psdSide=d===a?"before":"after";
           this.paint(d,panel);
         }
       }

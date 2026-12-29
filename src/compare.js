@@ -50,6 +50,13 @@ function compare(before, after) {
   const compositeChanged = before.compositeHash && after.compositeHash ? before.compositeHash !== after.compositeHash : null;
   const exact = before.fileHash === after.fileHash;
   const complete = !before.warnings.length && !after.warnings.length && before.layers.every(l=>l.complete) && after.layers.every(l=>l.complete);
-  return {rows, documentFields, compositeChanged, exact, complete};
+  const metadata=[];
+  const oldMeta=before.metadata||{},newMeta=after.metadata||{};
+  for(const key of new Set([...Object.keys(oldMeta),...Object.keys(newMeta)])){
+    const a=oldMeta[key],b=newMeta[key];
+    if(a&&b&&checkField(a.value,b.value))continue;
+    metadata.push({key,label:b?.label||a?.label,before:a?.display,after:b?.display,status:!a?"added":!b?"removed":"modified"});
+  }
+  return {rows, documentFields, metadata, compositeChanged, exact, complete};
 }
 module.exports = {compare};

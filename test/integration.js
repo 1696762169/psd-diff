@@ -99,6 +99,10 @@ async function run(){
     provider.setArtboard(boardPanels[1],"");
     assert.ok(boardPanels.every(p=>p.psdBoard===""));
     result.artboard={sync:true,preview:true,filter:true};
+    assert.ok(boardPanels.every(p=>!p.webview.html.includes('class="metadata-bar"')));
+    await fs.writeFile(boardUri.fsPath,await fs.readFile(path.join(root,"refresh-source.bin")));
+    await waitFor(()=>boardPanels.every(p=>p.webview.html.includes('class="metadata-bar"')&&p.webview.html.includes("画布尺寸")),20000);
+    result.metadata={hiddenWhenEqual:true,changedVisible:true};
     result.ok=true;
   }catch(e){result.ok=false;result.error=String(e.stack||e);}
   finally{await fs.writeFile(path.join(root,"integration-result.json"),JSON.stringify(result,null,2));}

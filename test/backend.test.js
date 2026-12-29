@@ -14,11 +14,13 @@ for(const name of ["small_ui","common_ui","regiment"]){
     catch(e){if(e.code==="ENOENT")return;throw e;}
     const [a,b]=await Promise.all(bytes.map(v=>parseBytes(v,repo)));
     assert.ok(a.layers.length>0 && b.layers.length>0);
+    assert.ok(a.metadata.canvas&&a.metadata.dpi&&a.metadata.icc);
     assert.deepEqual([...a.warnings,...b.warnings],[]);
     assert.ok(a.preview.startsWith("data:image/png;base64,"));
     const r=compare(a,b);
     console.log(name,JSON.stringify({layers:[a.layers.length,b.layers.length],exact:r.exact,compositeChanged:r.compositeChanged,complete:r.complete,rows:r.rows,warnings:[...a.warnings,...b.warnings]}));
     if(name==="regiment")assert.ok(r.rows.length>0);
+    if(name==="common_ui")assert.deepEqual(r.metadata,[]);
   });
 }
 

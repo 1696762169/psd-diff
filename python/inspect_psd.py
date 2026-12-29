@@ -11,7 +11,9 @@ from collections import Counter
 from pathlib import Path
 
 from psd_tools import PSDImage
-from psd_tools.constants import Tag
+from psd_tools.constants import Tag, Resource
+from PIL import ImageCms
+from xml.etree import ElementTree as ET
 from psd_tools.psd.vector import Subpath
 
 MAX_SOURCE_BYTES = 256 * 1024 * 1024
@@ -124,6 +126,97 @@ def crop_saved_artboard(archive, board, composite):
     return composite.crop(board.bbox)
 
 
+def inspect_metadata(archive, layers, objects, warnings):
+    result={}
+    def put(key,label,value,display=None):
+        result[key]={"label":label,"value":value,"display":str(display if display is not None else value)}
+    put("canvas","画布尺寸",[archive.width,archive.height],f"{archive.width} × {archive.height}")
+    put("mode","色彩模式",archive.color_mode.name)
+    put("depth","位深",archive.depth,f"{archive.depth} bit")
+    def resource(tag):
+        block=archive.image_resources.get(tag)
+        return block.data if block is not None else None
+    try:
+        info=resource(Resource.RESOLUTION_INFO)
+        if info is not None:
+            v=[info.horizontal/65536,info.vertical/65536,info.horizontal_unit,info.vertical_unit,info.width_unit,info.height_unit]
+            put("dpi","分辨率",v,f"{v[0]:g} × {v[1]:g} DPI")
+        profile=resource(Resource.ICC_PROFILE)
+        if profile:
+            data=block_bytes(profile); h=digest(data)
+            try:name=ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(data))).strip()
+            except Exception:name="ICC 配置"
+            put("icc","ICC 色彩配置",h,f"{name} · {h[:8]}")
+        guides=resource(Resource.GRID_AND_GUIDES_INFO)
+        if guides is not None:
+            grid=[guides.horizontal,guides.vertical]
+            if any(grid):put("grid","网格间距",grid,f"{grid[0]/32:g} × {grid[1]/32:g} px")
+            g=sorted((int(p),int(d)) for p,d in guides.data)
+            if g:
+                description="、".join(f"{'纵' if d==0 else '横'} {p/32:g}px" for p,d in g[:12])
+                if len(g)>12:description+=f"…（共 {len(g)} 条）"
+                put("guides","参考线",g,description)
+        slices=resource(Resource.SLICES)
+        if slices is not None:
+            if slices.version==6:
+                # Automatically generated origin=0 slices follow document geometry.
+                items=[item for item in slices.data.items if item.origin!=0]
+                if items:
+                    values=[{"origin":item.origin,"name":item.name,"bbox":list(item.bbox),"hash":digest(item.tobytes())} for item in items]
+                    put("slices","自定义切片",values,"、".join(f"{x['name'] or '未命名'} {x['bbox']}" for x in values[:8])+ (f"…（{len(values)} 项）" if len(values)>8 else ""))
+            else:
+                data=block_bytes(slices);h=digest(data)
+                put("slices","切片设置",h,f"切片描述 · {h[:8]}")
+        copyright_flag=resource(Resource.COPYRIGHT_FLAG)
+        if copyright_flag is not None:
+            value=bool(getattr(copyright_flag,"value",copyright_flag))
+            put("copyrightFlag","版权标记",value,"已标记" if value else "未标记")
+    except Exception as exc:
+        warnings.append("部分文档元数据无法读取："+type(exc).__name__)
+    xml=resource(Resource.XMP_METADATA)
+    if xml:
+        try:
+            root=ET.fromstring(block_bytes(xml).strip(b"\x00"))
+            dc="http://purl.org/dc/elements/1.1/"
+            rights="http://ns.adobe.com/xap/1.0/rights/"
+            fields=[(dc,"title","标题"),(dc,"creator","作者"),(dc,"description","说明"),(dc,"rights","版权"),(dc,"subject","关键词"),(rights,"UsageTerms","使用条款"),(rights,"WebStatement","版权网址")]
+            for ns,name,label in fields:
+                key=f"{{{ns}}}{name}"
+                vals=[]
+                for node in root.iter():
+                    if key in node.attrib:vals.append(node.attrib[key].strip())
+                    if node.tag==key:
+                        texts=[v.strip() for v in node.itertext() if v.strip()]
+                        vals.extend(texts)
+                vals=list(dict.fromkeys(v for v in vals if v))
+                if name=="subject":vals.sort()
+                if vals:put("xmp:"+name,label,vals,"；".join(vals))
+        except (ET.ParseError,ValueError,TypeError) as exc:
+            warnings.append("XMP 元数据无法读取："+type(exc).__name__)
+    # Artboards intrinsically have their own origin and dimensions.
+    for l in layers:
+        if l["kind"]=="artboard":
+            x,y,r,b=l["bounds"]
+            put("board:"+l["key"],"画板 "+l["name"],[l["name"],x,y,r-x,b-y],f"{l['name']} · ({x}, {y}) · {r-x} × {b-y}")
+        obj=objects.get(l["key"])
+        if obj is None:continue
+        meta=obj.tagged_blocks.get(Tag.METADATA_SETTING)
+        if meta is None:continue
+        for item in meta.data:
+            if item.key!=b"extn":continue
+            try:
+                data=item.data[b"generatorSettings"][b"exportAs"][b"exportOption"]
+                text=getattr(data,"value",data)
+                if isinstance(text,str):
+                    options=json.loads(text.rstrip("\x00"))
+                    if isinstance(options,dict):
+                        opts={k:options[k] for k in sorted(options) if k not in ("layerTime","timestamp","instanceId","documentId")}
+                        if opts:put("export:"+l["key"],"导出设置 · "+l["name"],opts,", ".join(f"{k}: {v}" for k,v in opts.items()))
+            except (KeyError,TypeError,ValueError,AttributeError):
+                continue
+    return result
+
+
 def inspect(path: Path):
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ValueError("文件超过 256 MiB 的安全分析上限。")
@@ -132,6 +225,7 @@ def inspect(path: Path):
         raise ValueError("画布超过 6400 万像素的安全分析上限。")
     all_layers = list(archive.descendants())
     board_objects = {}
+    layer_objects = {}
     if len(all_layers) > MAX_LAYERS:
         raise ValueError("图层超过安全分析上限。")
     ids = Counter(l.layer_id for l in all_layers if l.layer_id >= 0)
@@ -188,6 +282,7 @@ def inspect(path: Path):
                 complete = False
             board_key=key if layer.kind=="artboard" else artboard
             if layer.kind=="artboard":board_objects[key]=layer
+            layer_objects[key]=layer
             layers.append({
                 "key": key, "name": layer.name, "path": label, "kind": layer.kind,
                 "parent": prefix, "order": index, "depth": depth, "artboard": board_key, "bounds": list(display_bounds(layer)),
@@ -223,6 +318,7 @@ def inspect(path: Path):
         "preview": preview_png(composite), "layers": layers, "warnings": warnings,
         "artboards": [{"key":l["key"],"name":l["name"],"bounds":l["bounds"]} for l in layers if l["kind"]=="artboard"],
         "artboardCrops": artboard_crops,
+        "metadata": inspect_metadata(archive,layers,layer_objects,warnings),
     }
 
 
